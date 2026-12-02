@@ -281,7 +281,7 @@ def lambda_handler(event, context):
             presigned = s3_client.generate_presigned_url(
                 ClientMethod='get_object',
                 Params=params,
-                ExpiresIn=3600,
+                ExpiresIn=300,
             )
             return {'statusCode': 302, 'headers': {**CORS_HEADERS, 'Location': presigned}, 'body': ''}
 
