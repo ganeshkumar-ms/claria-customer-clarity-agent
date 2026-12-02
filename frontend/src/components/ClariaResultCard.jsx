@@ -581,11 +581,7 @@ function GuardrailAlertCard({ data, guardrails }) {
   );
 }
 
-export default function ClariaResultCard({ data, documentMetadata, onApplyTone }) {
-  if (data?.rejected || data?.rejection_details || data?.guardrails?.status === 'BLOCKED') {
-    return <GuardrailAlertCard data={data} guardrails={data?.guardrails} />
-  }
-
+function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
   const [deliverableTab, setDeliverableTab] = useState('redesigned') // 'redesigned' | 'compare' | 'original' | 'validation'
 
   const highlightedDoc = data?.highlighted_document || {}
@@ -898,4 +894,12 @@ export default function ClariaResultCard({ data, documentMetadata, onApplyTone }
       </div>
     </div>
   )
+}
+
+export default function ClariaResultCard(props) {
+  const g = props?.guardrails || props?.data?.guardrails;
+  if (props?.data?.rejected || props?.data?.rejection_details || g?.status === 'BLOCKED') {
+    return <GuardrailAlertCard data={props?.data} guardrails={g} />;
+  }
+  return <_InnerClariaResultCard {...props} />;
 }
