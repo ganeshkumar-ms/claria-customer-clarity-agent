@@ -7,7 +7,7 @@ import datetime
 import uuid
 import html as html_lib
 from pathlib import Path
-from services import guardrail_service
+from . import guardrail_service
 
 try:
     from dotenv import load_dotenv

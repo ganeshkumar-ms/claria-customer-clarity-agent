@@ -76,7 +76,7 @@ def render_html(file_path: Path, display_name: str) -> str:
             return _page(display_name, body, badge=ext.lstrip('.').upper())
 
         if ext == '.zip':
-            from services.document_service import _extract_zip_stdlib
+            from .document_service import _extract_zip_stdlib
             raw = file_path.read_bytes()
             with zipfile.ZipFile(io.BytesIO(raw)) as z:
                 infos = [i for i in z.infolist() if not i.is_dir() and not i.filename.startswith('__MACOSX/')]
@@ -97,7 +97,7 @@ def render_html(file_path: Path, display_name: str) -> str:
             return _page(display_name, body, badge='ZIP ARCHIVE')
 
         if ext in ('.pptx', '.ppt'):
-            from services.document_service import _extract_pptx_stdlib
+            from .document_service import _extract_pptx_stdlib
             slides_count, txt = _extract_pptx_stdlib(file_path.read_bytes())
             blocks = [b for b in txt.split('\n\n') if b.strip()]
             cards = ''.join(f"<div class='slideCard'><pre style='margin:0;border:0;padding:0'>{html.escape(b)}</pre></div>" for b in blocks)
@@ -113,7 +113,7 @@ def render_html(file_path: Path, display_name: str) -> str:
                     parts.append(_df_html(df) if not df.empty else "<p class='empty'>Empty sheet</p>")
                 return _page(display_name, ''.join(parts), badge='EXCEL')
             except Exception:
-                from services.document_service import _extract_xlsx_stdlib
+                from .document_service import _extract_xlsx_stdlib
                 _, txt = _extract_xlsx_stdlib(file_path.read_bytes())
                 parts = []
                 for block in txt.split('\n\n'):
@@ -161,7 +161,7 @@ def render_html(file_path: Path, display_name: str) -> str:
                     parts.append(f"<div class='tableWrap' style='margin:14px 0'><table>{rows}</table></div>")
                 return _page(display_name, ''.join(parts) or "<p class='empty'>No readable content</p>", badge='DOCX')
             except Exception:
-                from services.document_service import _extract_docx_stdlib
+                from .document_service import _extract_docx_stdlib
                 txt = _extract_docx_stdlib(file_path.read_bytes())
                 paras = ''.join(f'<p>{html.escape(line)}</p>' for line in txt.splitlines() if line.strip())
                 return _page(display_name, paras or "<p class='empty'>No readable content</p>", badge='DOCX')
@@ -180,7 +180,7 @@ def render_html(file_path: Path, display_name: str) -> str:
             """
             return _page(display_name, body, badge='HTML')
 
-        from services.document_service import CODE_LANGS
+        from .document_service import CODE_LANGS
         badge = CODE_LANGS.get(ext, ext.upper().replace('.', '') if ext else 'TEXT')
         text = file_path.read_bytes().decode('utf-8', errors='ignore')
         return _page(display_name, f"<pre>{html.escape(text)}</pre>", badge=badge)
