@@ -39,7 +39,8 @@ function _stripGreetingPrefix(raw, aiResponse) {
     const out = /blocked/i.test(t) ? t : `${t} Blocked`
     return out.split(/\s+/).slice(0, 4).join(' ')
   }
-  const full = String(raw || '').trim()
+  const full = String(raw || '').replace(/\s*[—–]+\s*$/g, '').trim()
+  if (/^feels\s+harsh$/i.test(full)) return ''
   if (!full) return ''
   let cleaned = full
     .replace(/^(?:dear|hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings)\b[^\n,.!?]*[,:.!?\n]+\s*/gi, '')
@@ -129,11 +130,21 @@ function getClariaPreview(messages) {
 }
 
 function titleFromResult(result) {
-  if (result && (result.rejected || result.rejection_details || result.guardrails?.status === 'BLOCKED')) return _stripGreetingPrefix('', result)
+  if (result && (result.rejected || result.rejection_details || result.guardrails?.status === 'BLOCKED')) {
+    return _stripGreetingPrefix('', result)
+  }
   if (!result || result.type === 'chat') return null
+  const docTitle = result.redesigned_document?.title
+  if (docTitle && typeof docTitle === 'string' && !/^(?:dear|hello|hi|hey)\b/i.test(docTitle.trim())) {
+    const cleanDoc = _stripGreetingPrefix(docTitle, result)
+    if (cleanDoc && cleanDoc.split(/\s+/).length >= 2) return shorten(cleanDoc)
+  }
   if (result.what_this_is_about) {
-    const clean = _stripGreetingPrefix(result.what_this_is_about.split('.')[0].trim(), result)
-    if (clean) return shorten(clean, 48)
+    const firstPart = result.what_this_is_about.split(/[.—]/)[0].trim()
+    const clean = _stripGreetingPrefix(firstPart, result)
+    if (clean && !/^feels\s+harsh$/i.test(clean) && clean.split(/\s+/).length >= 2) {
+      return shorten(clean)
+    }
   }
   return null
 }
