@@ -263,7 +263,7 @@ def redesign_communication(
             system=[{'text': CLARIA_SYSTEM_PROMPT}],
             inferenceConfig={
                 'maxTokens': 4000,
-                'temperature': 0.1,
+                'temperature': 0.0,
                 'topP': 0.9,
             }
         )
@@ -281,7 +281,7 @@ def redesign_communication(
                 modelId='us.amazon.nova-lite-v1:0',
                 messages=messages,
                 system=[{'text': CLARIA_SYSTEM_PROMPT}],
-                inferenceConfig={'maxTokens': 4000, 'temperature': 0.1}
+                inferenceConfig={'maxTokens': 4000, 'temperature': 0.0}
             )
             output_text = fallback_response['output']['message']['content'][0]['text'].strip()
             json_match = re.search(r'\{[\s\S]*\}', output_text)

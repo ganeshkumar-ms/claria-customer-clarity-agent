@@ -491,7 +491,7 @@ def generate_redesigned_document(
                     modelId=mid,
                     system=[{'text': REDESIGN_SYSTEM_PROMPT}],
                     messages=[{'role': 'user', 'content': [{'text': user_prompt}]}],
-                    inferenceConfig={'maxTokens': 4096, 'temperature': 0.35},
+                    inferenceConfig={'maxTokens': 4096, 'temperature': 0.0},
                 )
                 raw = resp['output']['message']['content'][0]['text']
                 cand = json.loads(_strip_json_fences(raw))
