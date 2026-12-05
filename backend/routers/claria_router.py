@@ -304,6 +304,7 @@ async def redesign(
                 'type': 'chat',
                 'message': guard.get('message', 'The submitted communication cannot be processed.'),
                 'guardrail_status': 'BLOCKED',
+                'guardrails': guard.get('guardrails', {'status': 'BLOCKED'}),
                 'guardrail_details': guard,
             }
         clean_source = claria_service._extract_clean_document_text(raw_doc_text, guard.get('sanitized_text', raw_doc_text))

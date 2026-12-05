@@ -34,9 +34,31 @@ function isGenericGreeting(text) {
 
 
 function _stripGreetingPrefix(raw, aiResponse) {
-  if (aiResponse && (aiResponse.rejected || aiResponse.rejection_details || aiResponse.guardrails?.status === 'BLOCKED')) {
-    const t = aiResponse.rejection_details?.title || aiResponse.guardrails?.action || 'Request Blocked'
-    const cleanT = String(t).replace(/_/g, ' ').trim()
+  const _isBlocked = Boolean(
+    aiResponse && (
+      aiResponse.rejected ||
+      aiResponse.rejection_details ||
+      aiResponse.guardrail_status === 'BLOCKED' ||
+      aiResponse.guardrail_details?.blocked ||
+      aiResponse.guardrails?.status === 'BLOCKED' ||
+      aiResponse.guardrail_details?.guardrails?.status === 'BLOCKED'
+    )
+  )
+  if (_isBlocked) {
+    const g = aiResponse.guardrails || aiResponse.guardrail_details?.guardrails || {}
+    const rawAction = String(
+      aiResponse.rejection_details?.title ||
+      g.triggered_rule ||
+      aiResponse.guardrail_details?.reason ||
+      g.action ||
+      'Security Policy'
+    )
+      .replace(/^BLOCKED_/i, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/^(?:Security(?:\s*&\s*Credential)?|AI Safety)\s+Guardrail\s+Block:\s*/i, '')
+      .trim()
+    const words = rawAction.split(/\s+/).filter(Boolean).slice(0, 3)
+    const cleanT = words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') || 'Request'
     const out = /blocked/i.test(cleanT) ? cleanT : `${cleanT} Blocked`
     return out.split(/\s+/).slice(0, 4).join(' ')
   }
@@ -81,11 +103,19 @@ function _stripGreetingPrefix(raw, aiResponse) {
 
 function _extractAiSemanticTitle(aiResponse) {
   if (!aiResponse || typeof aiResponse !== 'object') return ''
-  if (aiResponse.rejected || aiResponse.rejection_details || aiResponse.guardrails?.status === 'BLOCKED') {
+  if (
+    aiResponse.rejected ||
+    aiResponse.rejection_details ||
+    aiResponse.guardrail_status === 'BLOCKED' ||
+    aiResponse.guardrail_details?.blocked ||
+    aiResponse.guardrails?.status === 'BLOCKED' ||
+    aiResponse.guardrail_details?.guardrails?.status === 'BLOCKED'
+  ) {
     return _stripGreetingPrefix('', aiResponse)
   }
   const titleFields = [
     aiResponse.redesigned_document?.title,
+    aiResponse.basic?.title,
     aiResponse.omnichannel_payload?.campaign_name,
     Array.isArray(aiResponse.channels?.email?.subject_lines) ? aiResponse.channels.email.subject_lines[0] : aiResponse.channels?.email?.subject_lines,
     aiResponse.comparison_title,
@@ -117,16 +147,8 @@ function _extractAiSemanticTitle(aiResponse) {
 
 function formatSmartTitle(text, fileName) {
   text = _stripGreetingPrefix(text)
-  // 1. If user attached a file, clean file name
-  if (fileName) {
-    const base = fileName.replace(/\.[^/.]+$/, '').replace(/^\d+[_-]+/, '').replace(/[-_]+/g, ' ').trim()
-    if (base) {
-      const formatted = base.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
-      return shorten(formatted, 42)
-    }
-  }
 
-  // 2. If user supplied text prompt, strip filler prefixes
+  // If user supplied text prompt, strip filler prefixes
   if (text && !isGenericGreeting(text)) {
     let clean = text.trim().replace(/\s+/g, ' ')
     clean = clean.replace(/^(?:can you|please|kindly|could you|would you|i want to|i need to|help me|can u|plz)\s+/i, '')
@@ -165,7 +187,7 @@ function getClariaPreview(messages) {
 function titleFromResult(result) {
   const _aiTitle = _extractAiSemanticTitle(result)
   if (_aiTitle) return _aiTitle
-  if (result && (result.rejected || result.rejection_details || result.guardrails?.status === 'BLOCKED')) {
+  if (result && (result.rejected || result.rejection_details || result.guardrail_status === 'BLOCKED' || result.guardrail_details?.blocked || result.guardrails?.status === 'BLOCKED')) {
     return _stripGreetingPrefix('', result)
   }
   if (!result || result.type === 'chat') return null
@@ -599,8 +621,6 @@ export default function App() {
           const resultTitle = titleFromResult(responseData)
           if (resultTitle) {
             updatedTitle = resultTitle
-          } else if (file) {
-            updatedTitle = formatSmartTitle('', file.name)
           } else if (content && !isGenericGreeting(content)) {
             updatedTitle = formatSmartTitle(content)
           }
