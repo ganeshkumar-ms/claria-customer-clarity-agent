@@ -751,7 +751,7 @@ export default function App() {
                   <button
                     type="button"
                     className="seeMoreOnly"
-                    onClick={() => { setDrawerOpen(true); setView('chat'); }}
+                    onClick={() => { setDrawerOpen(window.innerWidth <= 768); setView('chat'); }}
                   >
                     SEE MORE <span>+</span>
                   </button>

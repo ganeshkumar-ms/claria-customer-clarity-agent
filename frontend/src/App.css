@@ -5339,3 +5339,15 @@ mark.cmp-red { background: rgba(239, 68, 68, 0.22); color: #fecaca; padding: 1px
   box-shadow: none !important;
   filter: grayscale(0.35);
 }
+
+/* Desktop guard: never show mobile drawer scrim on desktop viewports */
+@media (min-width: 769px) {
+  .scrim,
+  .scrim.show {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
