@@ -574,6 +574,21 @@ def generate_redesigned_document(
 
     parsed.setdefault('title', det_baseline.get('title') or 'Customer Communication')
     parsed.setdefault('deadline_label', 'PLEASE SUBMIT BY')
+    raw_dl = str(parsed.get('deadline') or '').strip()
+    if raw_dl:
+        dl_dates = re.findall(
+            r'\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b',
+            raw_dl,
+            flags=re.I,
+        )
+        src_lower = (structured_doc.get('raw_text') or customer_text or '').lower()
+        if any(d.lower() not in src_lower for d in dl_dates):
+            if re.search(r'\bpay\s+immediately\b', src_lower):
+                parsed['deadline_label'] = 'PAYMENT ACTION'
+                parsed['deadline'] = 'Pay Immediately'
+            else:
+                parsed['deadline_label'] = ''
+                parsed['deadline'] = ''
     parsed.setdefault('salutation', 'Dear Valued Customer,')
     parsed.setdefault('introduction', det_baseline.get('introduction') or '')
     parsed.setdefault('sections', [])
