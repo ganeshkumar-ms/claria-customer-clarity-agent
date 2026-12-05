@@ -5405,3 +5405,11 @@ mark.cmp-red { background: rgba(239, 68, 68, 0.22); color: #fecaca; padding: 1px
   line-height: 1;
   color: #078cff;
 }
+
+/* Remove outer .bubble.ai wrapper border/padding around GuardrailAlertCard */
+.bubble.ai:has(.guardrailAlertCard) {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
