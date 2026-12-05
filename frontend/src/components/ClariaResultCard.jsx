@@ -31,8 +31,19 @@ function resolveRedesignedDoc(data, highlightedDoc, sourceFilename) {
   const institution = existing.sign_off_institution || (bankM ? bankM[1].replace(/\s+/g, ' ').trim() : '')
   const division = existing.sign_off_division || (divM ? divM[1].replace(/\s+/g, ' ').trim() : '')
 
+  const normalizeDetails = (list) => {
+    const out = []
+    ;(Array.isArray(list) ? list : []).forEach(r => {
+      if (!r || typeof r !== 'object') return
+      if ('label' in r && 'value' in r) out.push(r)
+      else Object.entries(r).forEach(([k, v]) => {
+        if (k && v !== undefined && v !== null && String(v).trim() !== '') out.push({ label: k, value: String(v) })
+      })
+    })
+    return out
+  }
   const isPlaceholder = (v) => !v || /^exact\s+/i.test(String(v).trim()) || String(v).trim() === '[TO BE CONFIRMED]'
-  const existingDetails = (existing.account_details || []).filter(r => r && !isPlaceholder(r.value))
+  const existingDetails = normalizeDetails(existing.account_details).filter(r => r && !isPlaceholder(r.value))
   const hasBodyTable = (existing.sections || []).some(s => (s.table || []).length > 0)
   const finalDetails = existingDetails.length > 0 ? existingDetails : ((existing.email_headers || hasBodyTable) ? [] : extractedDetails)
 
@@ -292,7 +303,16 @@ function OriginalFormalDocumentSheet({ rawText, rd, sourceFilename }) {
 }
 
 function ExecutiveRedesignedSheet({ rd }) {
-  const accountRows = (rd.account_details || []).filter(r => r && r.value && r.value !== '[TO BE CONFIRMED]')
+  const rawDetails = Array.isArray(rd.account_details) ? rd.account_details : []
+  const normalizedRows = []
+  rawDetails.forEach(r => {
+    if (!r || typeof r !== 'object') return
+    if ('label' in r && 'value' in r) normalizedRows.push(r)
+    else Object.entries(r).forEach(([k, v]) => {
+      if (k && v !== undefined && v !== null && String(v).trim() !== '') normalizedRows.push({ label: k, value: String(v) })
+    })
+  })
+  const accountRows = normalizedRows.filter(r => r && r.value && r.value !== '[TO BE CONFIRMED]')
   const checklistItems = rd.checklist || []
   const routes = rd.submission_routes || []
   const obligations = rd.mandatory_disclosures || []
