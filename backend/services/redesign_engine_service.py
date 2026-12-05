@@ -574,6 +574,40 @@ def generate_redesigned_document(
 
     parsed.setdefault('title', det_baseline.get('title') or 'Customer Communication')
     parsed.setdefault('deadline_label', 'PLEASE SUBMIT BY')
+    src_lower = (structured_doc.get('raw_text') or customer_text or '').lower()
+    src_digits = re.sub(r'[,\s]+', '', src_lower)
+
+    # Zero-Hallucination Gate: verify no invented monetary amounts, dates, or invoice numbers
+    out_blob = json.dumps({
+        'title': parsed.get('title'),
+        'introduction': parsed.get('introduction'),
+        'deadline': parsed.get('deadline'),
+        'account_details': parsed.get('account_details'),
+        'sections': parsed.get('sections'),
+    }, ensure_ascii=False)
+    hallucinated = False
+    for amt in re.findall(r'(?:\$|€|£|rs\.?\s*|inr\s*)(\d[\d,]*(?:\.\d{1,2})?)', out_blob, flags=re.I):
+        if amt.replace(',', '') not in src_digits:
+            hallucinated = True
+            break
+    if not hallucinated:
+        for inv in re.findall(r'(?:invoice|account|reference)\s*(?:no\.?|number|#)?\s*[:#]?\s*(\d{4,})', out_blob, flags=re.I):
+            if inv not in src_digits:
+                hallucinated = True
+                break
+    if not hallucinated:
+        for dt in re.findall(
+            r'\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b',
+            out_blob,
+            flags=re.I,
+        ):
+            if dt.lower() not in src_lower:
+                hallucinated = True
+                break
+    if hallucinated:
+        print('[CLARIA Zero-Hallucination Gate] LLM invented ungrounded figures/dates/invoices -> falling back to deterministic grounded redesign.')
+        parsed = dict(det_baseline)
+
     raw_dl = str(parsed.get('deadline') or '').strip()
     if raw_dl:
         dl_dates = re.findall(
@@ -581,7 +615,6 @@ def generate_redesigned_document(
             raw_dl,
             flags=re.I,
         )
-        src_lower = (structured_doc.get('raw_text') or customer_text or '').lower()
         if any(d.lower() not in src_lower for d in dl_dates):
             if re.search(r'\bpay\s+immediately\b', src_lower):
                 parsed['deadline_label'] = 'PAYMENT ACTION'
