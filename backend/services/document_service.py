@@ -892,7 +892,7 @@ def extract_design_profile(file_bytes: bytes, filename: str) -> dict:
     return profile
 
 
-def extract_text(file_bytes: bytes, filename: str, total_size_override: int = None) -> dict:
+def extract_text(file_bytes: bytes, filename: str, total_size_override: int | None = None) -> dict:
     """Extracts deep text across the entire document. Never raises: unreadable files get a note instead."""
     ext = Path(filename).suffix.lower()
     kind = file_kind(filename, file_bytes)

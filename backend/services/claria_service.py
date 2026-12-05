@@ -167,7 +167,7 @@ def _match_quick_conversational(user_text: str, conversation_history: list):
     return None
 
 
-def _extract_clean_document_text(text: str, raw_document_text: str = None) -> str:
+def _extract_clean_document_text(text: str, raw_document_text: str | None = None) -> str:
     cleaned = raw_document_text if (raw_document_text and raw_document_text.strip()) else (text or '')
     if '==================== ORIGINAL COMMUNICATION ====================\n' in cleaned:
         try:
@@ -187,9 +187,9 @@ def _extract_clean_document_text(text: str, raw_document_text: str = None) -> st
 
 def redesign_communication(
     text: str,
-    conversation_history: list = None,
-    raw_document_text: str = None,
-    filename: str = None
+    conversation_history: list | None = None,
+    raw_document_text: str | None = None,
+    filename: str | None = None
 ) -> dict:
     if conversation_history is None:
         conversation_history = []
