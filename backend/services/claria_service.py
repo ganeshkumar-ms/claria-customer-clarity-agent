@@ -206,14 +206,25 @@ def redesign_communication(
     if guardrail_result.get('blocked'):
         return {
             "type": "chat",
+            "rejected": True,
             "message": guardrail_result.get("message", "The submitted communication cannot be processed."),
             "guardrail_status": "BLOCKED",
-            "guardrail_details": guardrail_result
+            "guardrails": guardrail_result.get("guardrails", {"status": "BLOCKED"}),
+            "guardrail_details": guardrail_result,
         }
 
     sanitized_text = guardrail_result.get("sanitized_text", text)
     if raw_document_text:
         doc_guard = guardrail_service.inspect_and_sanitize(raw_document_text)
+        if doc_guard.get('blocked'):
+            return {
+                "type": "chat",
+                "rejected": True,
+                "message": doc_guard.get("message", "The submitted document cannot be processed."),
+                "guardrail_status": "BLOCKED",
+                "guardrails": doc_guard.get("guardrails", {"status": "BLOCKED"}),
+                "guardrail_details": doc_guard,
+            }
         pure_doc_text = _extract_clean_document_text(sanitized_text, doc_guard.get("sanitized_text", raw_document_text))
     else:
         pure_doc_text = _extract_clean_document_text(sanitized_text, None)
