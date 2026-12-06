@@ -398,6 +398,44 @@ ACTION_SENTENCE_PATTERNS = [
     r'\b(?:kindly\s+submit|kindly\s+provide|kindly\s+update|we\s+request\s+you\s+to|we\s+ask\s+that\s+you|always\s+pair|keep\s+each\s+agent|maintain\s+a\s+script)\b'
 ]
 
+def answer_document_question(
+    doc_text: str,
+    question: str,
+    conversation_history: list | None = None,
+) -> dict:
+    """Answer a user question about an already-sanitized document in plain conversational text."""
+    system_prompt = (
+        "You are CLARIA, an Enterprise BFSI Customer Communication Assistant. "
+        "The user is asking a direct question about an uploaded customer communication document. "
+        "Answer clearly, accurately, and concisely in plain conversational text using ONLY facts present in the document. "
+        "If the requested field (such as CVV ***, PAN, or card number) is masked or redacted in the document, "
+        "explicitly state that it is masked (e.g. ***) for PCI-DSS and customer privacy protection, and never invent or guess the hidden digits. "
+        "Do NOT output JSON or HTML."
+    )
+    user_msg = (
+        f"DOCUMENT:\n{(doc_text or '')[:6000]}\n\n"
+        f"QUESTION: {(question or '').strip()}"
+    )
+    client = get_bedrock_client()
+    for model_id in (MODEL_ID, 'us.amazon.nova-lite-v1:0'):
+        try:
+            resp = client.converse(
+                modelId=model_id,
+                messages=[{'role': 'user', 'content': [{'text': user_msg}]}],
+                system=[{'text': system_prompt}],
+                inferenceConfig={'maxTokens': 800, 'temperature': 0.0, 'topP': 0.9},
+            )
+            answer = resp['output']['message']['content'][0]['text'].strip()
+            if answer:
+                return _sanitize_ai_output({'type': 'chat', 'message': answer})
+        except Exception as e:
+            print(f"[CLARIA QA] Bedrock call error ({model_id}): {e}")
+    return {
+        'type': 'chat',
+        'message': "I've reviewed the document, but couldn't retrieve an answer right now. Please try rephrasing your question.",
+    }
+
+
 TIMELINE_SENTENCE_PATTERNS = [
     r'\b(?:no\s+later\s+than|on\s+or\s+before|by\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})\b',
     r'\b(?:effective\s+(?:from|as\s+of|on)|starting\s+on|beginning\s+on|expires?\s+on|due\s+date|due\s+by|deadline\s+is|within\s+\d+\s+(?:calendar\s+|business\s+|seconds?|minutes?|days?))\b',
