@@ -541,13 +541,13 @@ def generate_redesigned_document(
         if inst_low and inst_low in ct_low:
             parsed['sign_off_institution'] = ''
             parsed['sign_off_division'] = ''
-        # Backfill email_headers if the source was an email
-        det_eh = det_baseline.get('email_headers')
-        if det_eh:
-            cur_eh = parsed.get('email_headers') if isinstance(parsed.get('email_headers'), dict) else {}
+        # Ensure email_headers.subject is always professional and distinct from parsed['title']
+        cur_eh = parsed.get('email_headers') if isinstance(parsed.get('email_headers'), dict) else {}
+        det_eh = det_baseline.get('email_headers') or {}
+        if det_eh or cur_eh.get('from') or cur_eh.get('to') or cur_eh.get('subject'):
             raw_subj = (cur_eh.get('subject') or det_eh.get('subject') or '').strip()
             cur_title = (parsed.get('title') or '').strip()
-            if raw_subj and cur_title and raw_subj.lower() == cur_title.lower():
+            if raw_subj and cur_title and re.sub(r'[^a-z0-9]+', '', raw_subj.lower()) == re.sub(r'[^a-z0-9]+', '', cur_title.lower()):
                 raw_subj = f"Important Information Regarding Your {cur_title}"
             parsed['email_headers'] = {
                 'from': cur_eh.get('from') or det_eh.get('from') or '',

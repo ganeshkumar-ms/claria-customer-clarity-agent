@@ -348,7 +348,14 @@ function ExecutiveRedesignedSheet({ rd }) {
         <div style={{ margin: '10px 0 14px', paddingBottom: '10px', borderBottom: '1.5px solid var(--rd-primary, #163a5f)', fontSize: '13.5px', lineHeight: 1.65 }}>
           {rd.email_headers.from && <div><strong>From:</strong> {rd.email_headers.from}</div>}
           {rd.email_headers.to && <div><strong>To:</strong> {rd.email_headers.to}</div>}
-          {rd.email_headers.subject && <div><strong>Subject:</strong> {rd.email_headers.subject}</div>}
+          {rd.email_headers.subject && (
+            <div>
+              <strong>Subject:</strong>{' '}
+              {rd.email_headers.subject.trim().toLowerCase() === (rd.title || '').trim().toLowerCase()
+                ? `Important Information Regarding Your ${rd.email_headers.subject}`
+                : rd.email_headers.subject}
+            </div>
+          )}
         </div>
       )}
       {rd.introduction && <p className="claria-exec-lead">{rd.introduction}</p>}
