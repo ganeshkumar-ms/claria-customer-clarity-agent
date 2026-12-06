@@ -493,7 +493,7 @@ def generate_redesigned_document(
     if 'FIX ALL FLAGGED ISSUES' in (instruction or ''):
         prompt_lines.append(
             "CORRECTION MODE (OVERRIDE): The user explicitly requested to FIX ALL flagged anomalies and missing disclosures in the redesigned document. "
-            "Do NOT repeat invalid calendar dates (e.g., replace '31 February 2026' with a valid calendar date such as '28 February 2026'), "
+            "Do NOT repeat invalid calendar dates (e.g., replace February 30/31 or April 31 with a valid month-end calendar date), "
             "do NOT leave balance mismatches unreconciled (recalculate Closing Balance = Opening + Credits - Debits and state the reconciled balance clearly), "
             "remove duplicate transactions if flagged, standardize mixed currencies if flagged, and ADD a complete Customer Support, Grievance Redressal & Regulatory Disclosure section if missing."
         )

@@ -146,7 +146,7 @@ def _apply_fix_all_corrections(raw_text: str, risk_flags: list | None = None) ->
     def _is_leap(yr: int) -> bool:
         return yr % 4 == 0 and (yr % 100 != 0 or yr % 400 == 0)
 
-    # 1. Fix invalid calendar dates (e.g., 30/31 February, 31 April/June/Sep/Nov, 29 Feb non-leap)
+    # 1. Fix invalid calendar dates (e.g. February 30/31, 31-day months with 30 days, non-leap Feb 29)
     def _fix_named_date(m: re.Match) -> str:
         day = int(m.group(1))
         mon = m.group(2)
@@ -220,7 +220,19 @@ def _apply_fix_all_corrections(raw_text: str, risk_flags: list | None = None) ->
             text = text[:closing_m.start(2)] + new_closing_str + text[closing_m.end(2):]
             fixes.append(f"Reconciled Closing Balance {closing_m.group(2)} -> {new_closing_str}")
 
-    # 3. Remove duplicate transaction lines if flagged
+    # 3. Standardize mixed currencies to the dominant currency if flagged
+    if 'CURRENCY_INCONSISTENCY' in flag_codes:
+        currency_counts: dict[str, int] = {}
+        for tok in re.findall(r'(?:Rs\.?|INR|USD|EUR|GBP|AUD|CAD|SGD|[$€£₹])', text):
+            norm = 'Rs.' if tok.upper() in ('RS', 'RS.', 'INR', '₹') else tok.upper() if tok.isalpha() else tok
+            currency_counts[norm] = currency_counts.get(norm, 0) + 1
+        if len(currency_counts) > 1:
+            primary_cur = max(currency_counts.items(), key=lambda kv: kv[1])[0]
+            text = re.sub(r'(?:Rs\.?|INR|USD|EUR|GBP|AUD|CAD|SGD|[$€£₹])(?=\s*[\d,])', primary_cur + ' ', text)
+            text = re.sub(r'[ \t]{2,}', ' ', text)
+            fixes.append(f"Standardized mixed currencies to '{primary_cur}'")
+
+    # 4. Remove duplicate transaction lines if flagged
     if 'DUPLICATE_TRANSACTION' in flag_codes or 'DUPLICATE_TRANSACTION_FLAG' in flag_codes:
         seen_tx = set()
         deduped_lines = []
