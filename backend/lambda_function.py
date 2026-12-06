@@ -567,7 +567,7 @@ def lambda_handler(event, context):
                     codes = {f.get('flag_code') for f in risk_flags_pre if isinstance(f, dict)}
                     if 'CURRENCY_INCONSISTENCY' in codes:
                         cur_detail = " ".join(str(f.get('detail') or '') for f in risk_flags_pre if f.get('flag_code') == 'CURRENCY_INCONSISTENCY')
-                        found_curs = [c for c in ('INR', 'USD', 'EUR', 'GBP') if c in cur_detail] or ['INR', 'USD']
+                        found_curs = list(dict.fromkeys(re.findall(r'\b[A-Z]{3}\b', cur_detail))) or ['INR', 'USD']
                         for c in found_curs[:3]:
                             action_buttons.append({'label': f'Standardize to {c}', 'instruction': f'standardize all currencies to {c} and proceed'})
                     if 'DATE_VALIDATION_FAILURE' in codes:
