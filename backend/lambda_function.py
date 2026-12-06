@@ -137,6 +137,119 @@ def _resolve_upload(filename: str) -> Path:
     return local_path
 
 
+def _apply_fix_all_corrections(raw_text: str, risk_flags: list | None = None) -> tuple[str, list[str]]:
+    """Deterministically fixes flagged dates, balance mismatches, duplicate transactions, and missing disclosures."""
+    text = str(raw_text or '')
+    fixes: list[str] = []
+    flag_codes = {str(f.get('flag_code') or '') for f in (risk_flags or []) if isinstance(f, dict)}
+
+    def _is_leap(yr: int) -> bool:
+        return yr % 4 == 0 and (yr % 100 != 0 or yr % 400 == 0)
+
+    # 1. Fix invalid calendar dates (e.g., 30/31 February, 31 April/June/Sep/Nov, 29 Feb non-leap)
+    def _fix_named_date(m: re.Match) -> str:
+        day = int(m.group(1))
+        mon = m.group(2)
+        yr_str = m.group(3)
+        yr = int(yr_str) if yr_str else 2026
+        mon_low = mon.lower()[:3]
+        new_day = day
+        if mon_low == 'feb':
+            max_d = 29 if _is_leap(yr) else 28
+            if day > max_d:
+                new_day = max_d
+        elif mon_low in ('apr', 'jun', 'sep', 'nov') and day > 30:
+            new_day = 30
+        if new_day != day:
+            fixes.append(f"Fixed invalid date '{m.group(0)}' -> '{new_day} {mon}" + (f" {yr_str}'" if yr_str else "'"))
+            return f"{new_day} {mon}" + (f" {yr_str}" if yr_str else "")
+        return m.group(0)
+
+    text = re.sub(
+        r'\b(29|30|31)\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b(?:\s+(\d{4}))?',
+        _fix_named_date,
+        text,
+        flags=re.I,
+    )
+
+    def _fix_iso_feb(m: re.Match) -> str:
+        yr = int(m.group(1))
+        sep = m.group(2)
+        day = int(m.group(3))
+        max_d = 29 if _is_leap(yr) else 28
+        if day > max_d:
+            fixes.append(f"Fixed invalid date '{m.group(0)}' -> '{yr}{sep}02{sep}{max_d}'")
+            return f"{yr}{sep}02{sep}{max_d}"
+        return m.group(0)
+
+    text = re.sub(r'\b(\d{4})([/-])0?2\2(29|30|31)\b', _fix_iso_feb, text)
+
+    def _fix_dmy_feb(m: re.Match) -> str:
+        day = int(m.group(1))
+        sep = m.group(2)
+        mon = m.group(3)
+        yr = int(m.group(4))
+        max_d = 29 if _is_leap(yr) else 28
+        if day > max_d:
+            fixes.append(f"Fixed invalid date '{m.group(0)}' -> '{max_d}{sep}{mon}{sep}{yr}'")
+            return f"{max_d}{sep}{mon}{sep}{yr}"
+        return m.group(0)
+
+    text = re.sub(r'\b(29|30|31)([/-])(0?2)\2(\d{4})\b', _fix_dmy_feb, text)
+
+    # 2. Fix Opening + Credits - Debits = Closing Balance mismatch
+    def _extract_amt(pattern: str) -> float | None:
+        m = re.search(pattern, text, re.I)
+        if not m:
+            return None
+        try:
+            return float(m.group(1).replace(',', ''))
+        except Exception:
+            return None
+
+    cur_prefix = r'(?:Rs\.?|INR|USD|EUR|GBP|[$€£₹])?\s*'
+    opening = _extract_amt(rf'\bOpening\s+Balance\s*[:\-]?\s*{cur_prefix}([\d,]+(?:\.\d+)?)')
+    credits = _extract_amt(rf'\b(?:Total\s+)?Credits?\s*[:\-]?\s*{cur_prefix}([\d,]+(?:\.\d+)?)')
+    debits = _extract_amt(rf'\b(?:Total\s+)?Debits?\s*[:\-]?\s*{cur_prefix}([\d,]+(?:\.\d+)?)')
+    closing_m = re.search(rf'(\bClosing\s+Balance\s*[:\-]?\s*{cur_prefix})([\d,]+(?:\.\d+)?)', text, re.I)
+    if opening is not None and credits is not None and debits is not None and closing_m:
+        stated_closing = float(closing_m.group(2).replace(',', ''))
+        expected_closing = round(opening + credits - debits, 2)
+        if abs(expected_closing - stated_closing) > 0.009:
+            new_closing_str = f"{expected_closing:,.2f}"
+            text = text[:closing_m.start(2)] + new_closing_str + text[closing_m.end(2):]
+            fixes.append(f"Reconciled Closing Balance {closing_m.group(2)} -> {new_closing_str}")
+
+    # 3. Remove duplicate transaction lines if flagged
+    if 'DUPLICATE_TRANSACTION' in flag_codes or 'DUPLICATE_TRANSACTION_FLAG' in flag_codes:
+        seen_tx = set()
+        deduped_lines = []
+        for ln in text.splitlines():
+            stripped = ln.strip()
+            has_amt = bool(re.search(r'(?:Rs\.?|INR|USD|[$€£₹]|\d+\.\d{2})', stripped, re.I))
+            if stripped and has_amt and stripped in seen_tx:
+                fixes.append(f"Removed duplicate line: {stripped[:50]}")
+                continue
+            if stripped and has_amt:
+                seen_tx.add(stripped)
+            deduped_lines.append(ln)
+        text = '\n'.join(deduped_lines)
+
+    # 4. Add missing mandatory customer support / regulatory disclosure
+    low = text.lower()
+    has_disclosure = any(k in low for k in ('ombudsman', 'grievance', 'customer support', 'helpline', 'customer care', 'regulatory', 'dispute'))
+    if 'MISSING_MANDATORY_DISCLOSURE' in flag_codes or not has_disclosure:
+        text = (
+            text.rstrip()
+            + "\n\nCustomer Support & Regulatory Disclosure:\n"
+            + "For questions, billing disputes, or unauthorized transaction reporting, please contact our 24/7 Customer Support Helpline or write to Grievance Redressal / Customer Care. "
+            + "This communication is issued in accordance with applicable banking and regulatory guidelines; customers have the right to escalate unresolved concerns to the Banking Ombudsman."
+        )
+        fixes.append("Added mandatory Customer Support & Regulatory Disclosure")
+
+    return text, fixes
+
+
 def _run_enterprise_pipeline(
     raw_text: str,
     filename: str,
@@ -686,28 +799,31 @@ def lambda_handler(event, context):
                     'guardrail_details': guard,
                 })
 
+            pipeline_source = clean_source
             if is_fix_all:
+                pipeline_source, _applied_fixes = _apply_fix_all_corrections(clean_source, risk_flags_pre)
+                guard = claria_service.guardrail_service.inspect_and_sanitize(pipeline_source)
                 flag_summary = "; ".join(
                     f"{f.get('flag_code')}: {f.get('detail') or f.get('description') or ''}"
                     for f in (risk_flags_pre or []) if isinstance(f, dict)
                 )
                 extra_note = user_instruction.split(':', 1)[1].strip() if ':' in (user_instruction or '') else ''
                 effective_instruction = (
-                    "FIX ALL FLAGGED ISSUES & REDESIGN: Redesign this document professionally for clarity AND automatically fix all detected issues "
-                    f"({flag_summary or 'invalid dates, balance mismatches, duplicate transactions, mixed currencies, and missing mandatory regulatory/support disclosures'}). "
+                    "FIX ALL FLAGGED ISSUES & REDESIGN: Redesign this corrected document professionally for clarity "
+                    f"(applied corrections: {', '.join(_applied_fixes) or flag_summary}). "
                     + (f"Also apply: {extra_note}" if extra_note else "")
                 ).strip()
             else:
                 effective_instruction = user_instruction or 'Redesign professionally for clarity while preserving all facts and disclosures.'
 
             ent_bundle = _run_enterprise_pipeline(
-                raw_text=clean_source,
+                raw_text=pipeline_source,
                 filename=doc_filename or 'customer_communication.txt',
                 instruction=effective_instruction,
                 doc_meta=doc_meta,
                 doc_id=active_document_id if prior_redesigned else None,
                 prior_redesigned=prior_redesigned,
-                version_reason=f"Tone/Redesign ({effective_instruction[:40]})" if user_instruction else 'Initial redesign',
+                version_reason='Corrected & Redesigned (All Issues Fixed)' if is_fix_all else (f"Tone/Redesign ({effective_instruction[:40]})" if user_instruction else 'Initial redesign'),
                 design_profile=eff_design_profile,
             )
             rd = ent_bundle.get('redesigned_document') or {}
