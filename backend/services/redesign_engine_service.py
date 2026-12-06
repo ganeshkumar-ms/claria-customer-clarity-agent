@@ -490,6 +490,13 @@ def generate_redesigned_document(
     ]
     if tone_info.get('preserve_fee_table'):
         prompt_lines.append("CRITICAL: Preserve the original fee table structure and every numeric value verbatim.")
+    if 'FIX ALL FLAGGED ISSUES' in (instruction or ''):
+        prompt_lines.append(
+            "CORRECTION MODE (OVERRIDE): The user explicitly requested to FIX ALL flagged anomalies and missing disclosures in the redesigned document. "
+            "Do NOT repeat invalid calendar dates (e.g., replace '31 February 2026' with a valid calendar date such as '28 February 2026'), "
+            "do NOT leave balance mismatches unreconciled (recalculate Closing Balance = Opening + Credits - Debits and state the reconciled balance clearly), "
+            "remove duplicate transactions if flagged, standardize mixed currencies if flagged, and ADD a complete Customer Support, Grievance Redressal & Regulatory Disclosure section if missing."
+        )
     if prior_redesigned:
         prompt_lines.append(
             "NOTE ON REFINEMENT: The user is requesting a new tone/refinement on the SAME source document below. "

@@ -719,38 +719,46 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
               </div>
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {buttons.map((b, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => {
-                      setClickedAction(b.label)
-                      onApplyTone(b.instruction)
-                    }}
-                    style={{
-                      background: 'rgba(15, 34, 58, 0.85)',
-                      color: '#e2e8f0',
-                      border: '1px solid rgba(56, 189, 248, 0.38)',
-                      borderRadius: '999px',
-                      padding: '8px 15px',
-                      fontSize: '12.5px',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'linear-gradient(135deg, #0284c7, #0ea5e9)'
-                      e.currentTarget.style.color = '#ffffff'
-                      e.currentTarget.style.borderColor = 'transparent'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'rgba(15, 34, 58, 0.85)'
-                      e.currentTarget.style.color = '#e2e8f0'
-                      e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.38)'
-                    }}
-                  >
-                    {b.label}
-                  </button>
-                ))}
+                {buttons.map((b, i) => {
+                  const isFixAll = /fix all/i.test(b.label || '')
+                  const baseBg = isFixAll ? 'rgba(16, 185, 129, 0.16)' : 'rgba(15, 34, 58, 0.85)'
+                  const baseColor = isFixAll ? '#6ee7b7' : '#e2e8f0'
+                  const baseBorder = isFixAll ? 'rgba(52, 211, 153, 0.45)' : 'rgba(56, 189, 248, 0.38)'
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        setClickedAction(b.label)
+                        onApplyTone(b.instruction)
+                      }}
+                      style={{
+                        background: baseBg,
+                        color: baseColor,
+                        border: `1px solid ${baseBorder}`,
+                        borderRadius: '999px',
+                        padding: '8px 15px',
+                        fontSize: '12.5px',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = isFixAll
+                          ? 'linear-gradient(135deg, #059669, #10b981)'
+                          : 'linear-gradient(135deg, #0284c7, #0ea5e9)'
+                        e.currentTarget.style.color = '#ffffff'
+                        e.currentTarget.style.borderColor = 'transparent'
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = baseBg
+                        e.currentTarget.style.color = baseColor
+                        e.currentTarget.style.borderColor = baseBorder
+                      }}
+                    >
+                      {b.label}
+                    </button>
+                  )
+                })}
               </div>
             )
           )}

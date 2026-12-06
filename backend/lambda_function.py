@@ -625,7 +625,8 @@ def lambda_handler(event, context):
                     qa_res.setdefault('guardrails', guard.get('guardrails', {'status': 'PASSED'}))
                     return _json_response(200, qa_res)
 
-            is_explicit_proceed = bool(user_instruction and re.match(r'^(?:yes|yes\s+proceed|proceed|go\s+ahead|continue|keep\s+(?:it|same|as\s+is))\b', user_instruction, re.I))
+            is_fix_all = bool(user_instruction and re.match(r'^(?:fix\s+all|correct\s+all|redesign\s+fixing)\b', user_instruction, re.I))
+            is_explicit_proceed = is_fix_all or bool(user_instruction and re.match(r'^(?:yes|yes\s+proceed|proceed|go\s+ahead|continue|keep\s+(?:it|same|as\s+is))\b', user_instruction, re.I))
             if file_obj and risk_flags_pre and not is_explicit_proceed:
                 friendly_labels = {
                     'CURRENCY_INCONSISTENCY': 'Mixed Currencies Detected',
@@ -640,6 +641,7 @@ def lambda_handler(event, context):
                     for f in risk_flags_pre if isinstance(f, dict)
                 )
                 proceed_instr = f"yes proceed: {user_instruction}" if user_instruction else "yes proceed"
+                fix_all_instr = f"fix all and redesign: {user_instruction}" if user_instruction else "fix all and redesign"
                 return _json_response(200, {
                     'type': 'chat',
                     'awaiting_tone': True,
@@ -650,6 +652,7 @@ def lambda_handler(event, context):
                     ),
                     'action_buttons': [
                         {'label': 'Yes, Proceed', 'instruction': proceed_instr},
+                        {'label': 'Yes, Fix All & Redesign', 'instruction': fix_all_instr},
                         {'label': 'No, Cancel', 'instruction': 'no cancel'},
                     ],
                     'document_metadata': doc_meta,
@@ -683,7 +686,19 @@ def lambda_handler(event, context):
                     'guardrail_details': guard,
                 })
 
-            effective_instruction = user_instruction or 'Redesign professionally for clarity while preserving all facts and disclosures.'
+            if is_fix_all:
+                flag_summary = "; ".join(
+                    f"{f.get('flag_code')}: {f.get('detail') or f.get('description') or ''}"
+                    for f in (risk_flags_pre or []) if isinstance(f, dict)
+                )
+                extra_note = user_instruction.split(':', 1)[1].strip() if ':' in (user_instruction or '') else ''
+                effective_instruction = (
+                    "FIX ALL FLAGGED ISSUES & REDESIGN: Redesign this document professionally for clarity AND automatically fix all detected issues "
+                    f"({flag_summary or 'invalid dates, balance mismatches, duplicate transactions, mixed currencies, and missing mandatory regulatory/support disclosures'}). "
+                    + (f"Also apply: {extra_note}" if extra_note else "")
+                ).strip()
+            else:
+                effective_instruction = user_instruction or 'Redesign professionally for clarity while preserving all facts and disclosures.'
 
             ent_bundle = _run_enterprise_pipeline(
                 raw_text=clean_source,
