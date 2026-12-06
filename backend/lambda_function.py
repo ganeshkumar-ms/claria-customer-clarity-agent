@@ -681,6 +681,23 @@ def lambda_handler(event, context):
             parsed_stub.update(ent_bundle)
             parsed_stub['guardrails'] = guard.get('guardrails', {'status': 'PASSED'})
             parsed_stub['guardrail_details'] = guard
+            risk_flags = parsed_stub['guardrails'].get('risk_flags') or []
+            if risk_flags:
+                flag_notes = [
+                    f"⚠ Guardrail Review Flag [{f.get('flag_code')}]: {f.get('message')} (Requires human review)"
+                    for f in risk_flags if isinstance(f, dict)
+                ]
+                rd_out = parsed_stub.get('redesigned_document') or {}
+                existing_disc = list(rd_out.get('mandatory_disclosures') or [])
+                for fn in flag_notes:
+                    if fn not in existing_disc:
+                        existing_disc.append(fn)
+                rd_out['mandatory_disclosures'] = existing_disc
+                parsed_stub['redesigned_document'] = rd_out
+                parsed_stub['what_you_need_to_do'] = {
+                    'action_required': True,
+                    'summary': f"{parsed_stub['what_you_need_to_do'].get('summary', '')} · ⚠ {len(flag_notes)} Guardrail Risk Flag(s) require human review.",
+                }
             return _json_response(200, parsed_stub)
 
         try:
