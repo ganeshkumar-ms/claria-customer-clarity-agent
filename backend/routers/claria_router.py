@@ -37,20 +37,6 @@ def _resolve_upload(filename: str) -> Path:
     return file_path
 
 
-def _is_question_intent(text: str, is_followup_on_active_doc: bool = False) -> bool:
-    low = (text or '').strip().lower()
-    if not low:
-        return False
-    if _re.search(r'\b(?:empath\w*|harsh\w*|soft\w*|warm\w*|gentl\w*|kind\w*|compassion\w*|reassur\w*|supportive|polite\w*|respectful|friendly|friendlier|conversational|simpl\w*|plain\s+english|easy|easier|clearer|concise|short\w*|brief|formal|corporate|professional|tone|tune|rewrite|redesign|rephrase|reword|make\s+it|want\s+it|change\s+the|less\s+harsh|not\s+harsh|too\s+harsh|very\s+harsh|intimidating|threatening|strict|cold|senior\w*|audience|refine|convert|format|translate)\b', low):
-        return False
-    if is_followup_on_active_doc:
-        return True
-    return bool(
-        low.endswith('?')
-        or _re.match(r"^(?:what'?s|whats|what|who|whose|where|when|why|how|which|is|are|can|could|does|do|did|explain|tell\s+me|list|summarize|find|check|show\s+me)\b", low)
-    )
-
-
 def _display_name(stored: str) -> str:
     return stored.split('_', 1)[1] if len(stored) > 9 and stored[8] == '_' else stored
 

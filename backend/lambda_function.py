@@ -40,25 +40,6 @@ FUZZY_INTENT_WORDS = (
 )
 
 
-def _is_question_intent(text: str, is_followup_on_active_doc: bool = False) -> bool:
-    """Detect whether the user is asking a Q&A question about the document rather than requesting a tone/redesign rewrite."""
-    low = (text or '').strip().lower()
-    if not low:
-        return False
-    if re.search(REFINEMENT_INTENT_RE, low, re.IGNORECASE) or re.search(r'\b(?:convert|format|translate)\b', low):
-        return False
-    tokens = re.findall(r'[a-z]+', low)
-    for tok in tokens:
-        if len(tok) >= 4 and any(difflib.SequenceMatcher(None, tok, kw).ratio() >= 0.72 for kw in FUZZY_INTENT_WORDS):
-            return False
-    if is_followup_on_active_doc:
-        return True
-    return bool(
-        low.endswith('?')
-        or re.match(r"^(?:what'?s|whats|what|who|whose|where|when|why|how|which|is|are|can|could|does|do|did|explain|tell\s+me|list|summarize|find|check|show\s+me)\b", low)
-    )
-
-
 def _has_refinement_intent(text: str, has_active_doc: bool = False) -> bool:
     if not text or not text.strip():
         return False
