@@ -215,7 +215,7 @@ def redesign_communication(
 
     sanitized_text = guardrail_result.get("sanitized_text", text)
     if not raw_document_text:
-        from .enterprise_security import classify_user_intent
+        from .enterprise_security import classify_user_intent, build_domain_scope_instruction
         intent_res = classify_user_intent(sanitized_text, agent_id='claria', has_document=False)
         if intent_res['intent'] == 'clarify':
             return {
@@ -223,6 +223,8 @@ def redesign_communication(
                 "message": intent_res['clarification_message'],
                 "guardrails": guardrail_result.get("guardrails", {"status": "PASSED"}),
             }
+        if intent_res['intent'] == 'qa':
+            sanitized_text = f"{sanitized_text}{build_domain_scope_instruction('claria')}"
     if raw_document_text:
         doc_guard = guardrail_service.inspect_and_sanitize(raw_document_text)
         if doc_guard.get('blocked'):
