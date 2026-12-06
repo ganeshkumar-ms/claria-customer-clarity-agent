@@ -1007,9 +1007,9 @@ def adapt_for_channel(
         disclosure_note = "Mandatory disclosures included in agent script."
     else:
         eh_subj = ((redesigned.get('email_headers') or {}).get('subject') or '').strip()
-    if not eh_subj or eh_subj.lower() == title.strip().lower():
-        eh_subj = f"Important Information Regarding Your {title}"
-    parts = [f"Subject: {eh_subj}", "", redesigned.get('salutation') or 'Dear Valued Customer,', "", intro, ""]
+        if not eh_subj or eh_subj.lower() == title.strip().lower():
+            eh_subj = f"Important Information Regarding Your {title}"
+        parts = [f"Subject: {eh_subj}", "", redesigned.get('salutation') or 'Dear Valued Customer,', "", intro, ""]
         parts.extend(key_points[:10])
         if disclosures:
             parts.append("")
