@@ -146,6 +146,18 @@ def _extract_source_metadata(raw_text: str) -> dict[str, str]:
     return meta
 
 
+def _infer_deadline_label(text: str) -> str:
+    """Derive a context-appropriate deadline callout label from document wording."""
+    t = (text or '').lower()
+    if any(k in t for k in ('overdue', 'payment', 'balance', 'settlement', 'installment', 'invoice', 'repay', 'amount due', 'collection notice')):
+        return 'PAYMENT DUE BY'
+    if any(k in t for k in ('renew', 'renewal', 'expir')):
+        return 'RENEWAL DUE BY'
+    if any(k in t for k in ('submit', 'upload', 'kyc', 'verification', 'form')):
+        return 'PLEASE SUBMIT BY'
+    return 'DUE BY'
+
+
 def _sections_to_plain_text(redesigned: dict[str, Any]) -> str:
     parts = []
     if redesigned.get('title'):
@@ -153,7 +165,7 @@ def _sections_to_plain_text(redesigned: dict[str, Any]) -> str:
     if redesigned.get('introduction'):
         parts.append(redesigned['introduction'])
     if redesigned.get('deadline') and redesigned.get('deadline') != '[TO BE CONFIRMED]':
-        lbl = redesigned.get('deadline_label') or 'PLEASE SUBMIT BY'
+        lbl = redesigned.get('deadline_label') or _infer_deadline_label(redesigned.get('introduction') or '')
         parts.append(f"\n{lbl} {redesigned['deadline'].upper()}")
     if redesigned.get('account_details'):
         parts.append(f"\n{redesigned.get('details_heading') or 'Your loan details'}")
@@ -394,10 +406,11 @@ def _deterministic_redesign(
             'subject': meta.get('email_subject') or title,
         }
 
+    inferred_lbl = _infer_deadline_label(structured_doc.get('raw_text') or '')
     return {
         'title': title,
         'email_headers': email_headers,
-        'deadline_label': 'PLEASE SUBMIT BY' if deadline_val else '',
+        'deadline_label': inferred_lbl if deadline_val else '',
         'deadline': deadline_val,
         'introduction': intro,
         'details_heading': 'Key document details' if account_details else '',
@@ -431,7 +444,7 @@ def _deterministic_redesign(
         },
         'salutation': 'Dear Valued Customer,',
         'call_to_action': {
-            'label': 'PLEASE SUBMIT BY' if deadline_val else 'KEY ACTION',
+            'label': inferred_lbl if deadline_val else 'KEY ACTION',
             'deadline': deadline_val,
             'instruction': primary_action,
         },
@@ -583,8 +596,11 @@ def generate_redesigned_document(
             parsed['sections'] = cleaned_secs
 
     parsed.setdefault('title', det_baseline.get('title') or 'Customer Communication')
-    parsed.setdefault('deadline_label', 'PLEASE SUBMIT BY')
     src_lower = (structured_doc.get('raw_text') or customer_text or '').lower()
+    inferred_dl_lbl = _infer_deadline_label(src_lower)
+    cur_dl_lbl = str(parsed.get('deadline_label') or '').strip().upper()
+    if not cur_dl_lbl or (cur_dl_lbl == 'PLEASE SUBMIT BY' and inferred_dl_lbl != 'PLEASE SUBMIT BY'):
+        parsed['deadline_label'] = inferred_dl_lbl
     src_digits = re.sub(r'[,\s]+', '', src_lower)
 
     # Zero-Hallucination Gate: verify no invented monetary amounts, dates, or invoice numbers

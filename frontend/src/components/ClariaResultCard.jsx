@@ -58,7 +58,7 @@ function resolveRedesignedDoc(data, highlightedDoc, sourceFilename) {
   return {
     title: existing.title || sourceFilename.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '),
     introduction: existing.introduction || data?.what_this_is_about || '',
-    deadline_label: existing.deadline_label || (deadline ? 'PLEASE SUBMIT BY' : ''),
+    deadline_label: existing.deadline_label || (deadline ? 'DUE BY' : ''),
     deadline,
     details_heading: existing.details_heading || 'Key document details',
     account_details: finalDetails,
@@ -142,7 +142,7 @@ function buildStandaloneRedesignedHtml(rd) {
   <div class="paper">
     <h1>${esc(rd.title)}</h1>
     ${rd.introduction ? `<p class="lead">${esc(rd.introduction)}</p>` : ''}
-    ${rd.deadline ? `<div class="dlBox"><span class="dlLbl">${esc(rd.deadline_label || 'PLEASE SUBMIT BY')}</span><strong class="dlDate">${esc(String(rd.deadline).toUpperCase())}</strong></div>` : ''}
+    ${rd.deadline ? `<div class="dlBox"><span class="dlLbl">${esc(rd.deadline_label || 'DUE BY')}</span><strong class="dlDate">${esc(String(rd.deadline).toUpperCase())}</strong></div>` : ''}
     ${rowsHtml ? `<h2>${esc(rd.details_heading || 'Your loan details')}</h2><table><tbody>${rowsHtml}</tbody></table>` : ''}
     ${checklistHtml ? `<h2>${esc(rd.what_we_need_heading || 'What we need from you')}</h2>${rd.what_we_need_intro ? `<p>${esc(rd.what_we_need_intro)}</p>` : ''}<ul class="chk">${checklistHtml}</ul>${rd.preparation_requirement ? `<p><strong>Preparation requirement: </strong>${esc(rd.preparation_requirement)}</p>` : ''}` : ''}
     ${rd.what_happens_next ? `<h2>${esc(rd.why_we_need_heading || 'Why we need these documents')}</h2><p>${esc(rd.what_happens_next)}</p>` : ''}
@@ -169,7 +169,7 @@ function buildStandaloneRedesignedTxt(rd) {
     lines.push(rd.introduction, '')
   }
   if (rd.deadline) {
-    lines.push(`${rd.deadline_label || 'PLEASE SUBMIT BY'}: ${String(rd.deadline).toUpperCase()}`, '')
+    lines.push(`${rd.deadline_label || 'DUE BY'}: ${String(rd.deadline).toUpperCase()}`, '')
   }
   if (rd.account_details?.length) {
     lines.push(rd.details_heading || 'Your loan details')
@@ -370,7 +370,7 @@ function ExecutiveRedesignedSheet({ rd }) {
 
       {rd.deadline && rd.deadline !== '[TO BE CONFIRMED]' && (
         <div className="claria-exec-deadline-box">
-          <span className="claria-exec-deadline-label">{rd.deadline_label || 'PLEASE SUBMIT BY'}</span>
+          <span className="claria-exec-deadline-label">{rd.deadline_label || 'DUE BY'}</span>
           <strong className="claria-exec-deadline-date">{String(rd.deadline).toUpperCase()}</strong>
         </div>
       )}
