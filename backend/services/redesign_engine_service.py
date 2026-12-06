@@ -183,7 +183,13 @@ def _sections_to_plain_text(redesigned: dict[str, Any]) -> str:
             parts.append(redesigned['need_help'])
     elif redesigned.get('need_help'):
         parts.append(f"\nNeed help?\n{redesigned['need_help']}")
+    prev_sec_key = None
     for sec in redesigned.get('sections') or []:
+        sec_key = (sec.get('heading') or '').rstrip(':').strip().lower()
+        if sec_key and sec_key == prev_sec_key:
+            continue
+        if sec_key:
+            prev_sec_key = sec_key
         if sec.get('heading'):
             parts.append(f"\n{sec['heading']}")
         for p in sec.get('paragraphs') or []:

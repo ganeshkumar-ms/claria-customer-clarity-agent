@@ -566,10 +566,10 @@ def lambda_handler(event, context):
                     action_buttons.append({'label': 'Keep as-is & Redesign', 'instruction': 'keep same and proceed'})
                     codes = {f.get('flag_code') for f in risk_flags_pre if isinstance(f, dict)}
                     if 'CURRENCY_INCONSISTENCY' in codes:
-                        cur_detail = " ".join(str(f.get('detail') or '') for f in risk_flags_pre if f.get('flag_code') == 'CURRENCY_INCONSISTENCY')
-                        found_curs = list(dict.fromkeys(re.findall(r'\b[A-Z]{3}\b', cur_detail))) or ['INR', 'USD']
-                        for c in found_curs[:3]:
-                            action_buttons.append({'label': f'Standardize to {c}', 'instruction': f'standardize all currencies to {c} and proceed'})
+                        action_buttons.append({
+                            'label': 'Add FX Verification Note & Redesign',
+                            'instruction': 'keep same, add a clear FX verification note for mixed currencies, and proceed',
+                        })
                     if 'DATE_VALIDATION_FAILURE' in codes:
                         action_buttons.append({'label': 'Flag Invalid Date & Redesign', 'instruction': 'keep invalid date flagged for review and proceed'})
                     if 'RECONCILIATION_ANOMALY' in codes:
