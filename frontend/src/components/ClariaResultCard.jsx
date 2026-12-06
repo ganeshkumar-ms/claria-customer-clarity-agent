@@ -791,7 +791,12 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
   const rd = resolveRedesignedDoc(data, highlightedDoc, sourceFilename)
   const appliedTone = rd.tone_applied || 'Customer-Friendly & Clear'
   const userInst = rd.user_instruction || ''
-  const showCustomInst = userInst && !userInst.startsWith('Redesign professionally for clarity')
+  const showCustomInst = (
+    userInst
+    && !userInst.startsWith('Redesign professionally for clarity')
+    && !userInst.startsWith('FIX ALL FLAGGED ISSUES')
+    && !/^(?:yes\s+proceed|fix\s+all)/i.test(userInst.trim())
+  )
 
   const handleDownloadBlob = (content, mimeType, ext) => {
     const blob = new Blob([content], { type: mimeType })
