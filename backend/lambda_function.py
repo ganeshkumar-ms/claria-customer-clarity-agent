@@ -594,7 +594,7 @@ def lambda_handler(event, context):
                     "Answer the user's question directly and concisely in plain conversational text (type: 'chat'). "
                     "If the user asks about a masked field (such as CVV ***, PAN, or card number), explain clearly that it is masked for PCI-DSS and privacy protection."
                 )
-                qa_res = claria_service.simplify_communication(qa_prompt, file_name='', conversation_history=history)
+                qa_res = claria_service.redesign_communication(qa_prompt, conversation_history=history)
                 if not isinstance(qa_res, dict) or qa_res.get('type') != 'chat':
                     ans = (qa_res or {}).get('what_this_is_about') or (qa_res or {}).get('message') or "I've reviewed the document—please let me know what specific detail you'd like clarified."
                     qa_res = {'type': 'chat', 'message': ans}
