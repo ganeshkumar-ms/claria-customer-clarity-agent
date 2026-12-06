@@ -35,8 +35,16 @@ function resolveRedesignedDoc(data, highlightedDoc, sourceFilename) {
     const out = []
     ;(Array.isArray(list) ? list : []).forEach(r => {
       if (!r || typeof r !== 'object') return
-      if ('label' in r && 'value' in r) out.push(r)
-      else Object.entries(r).forEach(([k, v]) => {
+      const labelKey = ['label', 'field', 'name', 'item', 'key', 'metric'].find(k => k in r)
+      if (labelKey) {
+        const valKey = ['value', 'amount', 'detail', 'details', 'val', 'text', 'date', 'status'].find(k => k in r && k !== labelKey)
+          || Object.keys(r).find(k => k !== labelKey)
+        if (valKey && r[labelKey] && r[valKey] !== undefined && r[valKey] !== null && String(r[valKey]).trim() !== '') {
+          out.push({ label: String(r[labelKey]), value: String(r[valKey]) })
+          return
+        }
+      }
+      Object.entries(r).forEach(([k, v]) => {
         if (k && v !== undefined && v !== null && String(v).trim() !== '') out.push({ label: k, value: String(v) })
       })
     })
