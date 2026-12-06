@@ -318,6 +318,22 @@ export default function App() {
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
   const [viewerDoc, setViewerDoc] = useState(null)
+  const [copiedMsgId, setCopiedMsgId] = useState(null)
+
+  function handleCopyUserText(msgId, text) {
+    const clean = String(text || '').trim()
+    if (!clean) return
+    navigator.clipboard?.writeText(clean).catch(() => {})
+    setCopiedMsgId(msgId)
+    setTimeout(() => setCopiedMsgId(prev => (prev === msgId ? null : prev)), 1500)
+  }
+
+  function handleEditUserText(text) {
+    const clean = String(text || '').trim()
+    if (!clean) return
+    setInputText(clean)
+    setTimeout(() => document.querySelector('.composer input:not([type="file"])')?.focus(), 0)
+  }
 
   function openDocument(meta) {
     let target = meta || {}
@@ -930,8 +946,30 @@ export default function App() {
                             </div>
                           </button>
                         )}
-                        {m.content && !m.content.startsWith('[Uploaded Communication:') && !m.content.startsWith('[File:') && (
-                          <div style={{ marginTop: m.file ? '8px' : '0' }}>{m.content}</div>
+                        {m.content && String(m.content).trim() && !m.content.startsWith('[Uploaded Communication:') && !m.content.startsWith('[File:') && (
+                          <>
+                            <div style={{ marginTop: m.file ? '8px' : '0' }}>{m.content}</div>
+                            <div className="userMsgActions">
+                              <button
+                                type="button"
+                                className={`userMsgActionBtn${copiedMsgId === m.id ? ' copied' : ''}`}
+                                onClick={() => handleCopyUserText(m.id, m.content)}
+                                title="Copy input"
+                                aria-label="Copy input"
+                              >
+                                {copiedMsgId === m.id ? '✓ Copied' : 'Copy'}
+                              </button>
+                              <button
+                                type="button"
+                                className="userMsgActionBtn"
+                                onClick={() => handleEditUserText(m.content)}
+                                title="Edit input"
+                                aria-label="Edit input"
+                              >
+                                Edit
+                              </button>
+                            </div>
+                          </>
                         )}
                       </div>
                     ) : (
