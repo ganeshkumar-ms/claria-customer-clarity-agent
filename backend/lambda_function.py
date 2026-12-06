@@ -543,45 +543,6 @@ def lambda_handler(event, context):
                 })
             clean_source = claria_service._extract_clean_document_text(raw_doc_text, guard.get('sanitized_text', raw_doc_text))
 
-            # If user uploaded ONLY a file without specifying a tone/instruction, ask what to do, which tone, and how to redesign (no preset options)
-            is_explicit_proceed = bool(user_instruction and re.match(r'^(?:yes|yes\s+proceed|proceed|go\s+ahead|continue|keep\s+(?:it|same|as\s+is))\b', user_instruction, re.I))
-            if file_obj and risk_flags_pre and not is_explicit_proceed:
-                friendly_labels = {
-                    'CURRENCY_INCONSISTENCY': 'Mixed Currencies Detected',
-                    'DATE_VALIDATION_FAILURE': 'Invalid Date Found',
-                    'RECONCILIATION_ANOMALY': 'Balance Mismatch Found',
-                    'DUPLICATE_TRANSACTION': 'Duplicate Transaction Found',
-                    'DUPLICATE_TRANSACTION_FLAG': 'Duplicate Transaction Found',
-                    'MISSING_MANDATORY_DISCLOSURE': 'Missing Regulatory Disclosure',
-                }
-                flag_bullets = "\n".join(
-                    f"• **{friendly_labels.get(f.get('flag_code'), 'Review Item')}:** {f.get('detail') or f.get('description') or 'Requires review'}"
-                    for f in risk_flags_pre if isinstance(f, dict)
-                )
-                proceed_instr = f"yes proceed: {user_instruction}" if user_instruction else "yes proceed"
-                return _json_response(200, {
-                    'type': 'chat',
-                    'awaiting_tone': True,
-                    'message': (
-                        f"I've received **{doc_filename or 'your document'}**. Before I proceed, **I found the following items for your review**:\n\n"
-                        f"{flag_bullets}\n\n"
-                        "**Should I proceed?**"
-                    ),
-                    'action_buttons': [
-                        {'label': 'Yes, Proceed', 'instruction': proceed_instr},
-                        {'label': 'No, Cancel', 'instruction': 'no cancel'},
-                    ],
-                    'document_metadata': doc_meta,
-                    'guardrails': guard.get('guardrails', {'status': 'PASSED'}),
-                    'guardrail_details': guard,
-                    'pending_document': {
-                        'filename': doc_filename or 'customer_communication.txt',
-                        'raw_text': clean_source,
-                        'stored_name': stored_name,
-                        'design_profile': (doc_meta or {}).get('design_profile'),
-                    },
-                })
-
             risk_flags_pre = (guard.get('guardrails') or {}).get('risk_flags') or []
             if file_obj and not user_instruction and not risk_flags_pre:
                 return _json_response(200, {
