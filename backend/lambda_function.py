@@ -39,13 +39,19 @@ FUZZY_INTENT_WORDS = (
 )
 
 
-def _is_question_intent(text: str) -> bool:
+def _is_question_intent(text: str, is_followup_on_active_doc: bool = False) -> bool:
     """Detect whether the user is asking a Q&A question about the document rather than requesting a tone/redesign rewrite."""
     low = (text or '').strip().lower()
     if not low:
         return False
-    if re.search(r'\b(?:rewrite|redesign|rephrase|reword|simplify|tone|formal|empathetic|warm|softer|gentler|friendly|make\s+it|convert|format)\b', low):
+    if re.search(REFINEMENT_INTENT_RE, low, re.IGNORECASE) or re.search(r'\b(?:convert|format|translate)\b', low):
         return False
+    tokens = re.findall(r'[a-z]+', low)
+    for tok in tokens:
+        if len(tok) >= 4 and any(difflib.SequenceMatcher(None, tok, kw).ratio() >= 0.72 for kw in FUZZY_INTENT_WORDS):
+            return False
+    if is_followup_on_active_doc:
+        return True
     return bool(
         low.endswith('?')
         or re.match(r"^(?:what'?s|whats|what|who|whose|where|when|why|how|which|is|are|can|could|does|do|did|explain|tell\s+me|list|summarize|find|check|show\s+me)\b", low)
@@ -587,7 +593,7 @@ def lambda_handler(event, context):
             if eff_design_profile and isinstance(doc_meta, dict) and not doc_meta.get('design_profile'):
                 doc_meta['design_profile'] = eff_design_profile
 
-            if user_instruction and _is_question_intent(user_instruction):
+            if user_instruction and _is_question_intent(user_instruction, is_followup_on_active_doc=not bool(file_obj)):
                 qa_res = claria_service.answer_document_question(clean_source, user_instruction, conversation_history=history)
                 if doc_meta:
                     qa_res['document_metadata'] = doc_meta

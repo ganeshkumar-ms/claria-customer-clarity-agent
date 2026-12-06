@@ -410,6 +410,7 @@ def answer_document_question(
         "Answer clearly, accurately, and concisely in plain conversational text using ONLY facts present in the document. "
         "If the requested field (such as CVV ***, PAN, or card number) is masked or redacted in the document, "
         "explicitly state that it is masked (e.g. ***) for PCI-DSS and customer privacy protection, and never invent or guess the hidden digits. "
+        "Never echo internal redaction placeholder tokens like {CREDIT_DEBIT_CARD_NUMBER} or {PERSON}; refer to redacted items naturally (e.g. 'the card on file'). "
         "Do NOT output JSON or HTML."
     )
     user_msg = (

@@ -36,12 +36,14 @@ def _resolve_upload(filename: str) -> Path:
     return file_path
 
 
-def _is_question_intent(text: str) -> bool:
+def _is_question_intent(text: str, is_followup_on_active_doc: bool = False) -> bool:
     low = (text or '').strip().lower()
     if not low:
         return False
-    if _re.search(r'\b(?:rewrite|redesign|rephrase|reword|simplify|tone|formal|empathetic|warm|softer|gentler|friendly|make\s+it|convert|format)\b', low):
+    if _re.search(r'\b(?:empath\w*|harsh\w*|soft\w*|warm\w*|gentl\w*|kind\w*|compassion\w*|reassur\w*|supportive|polite\w*|respectful|friendly|friendlier|conversational|simpl\w*|plain\s+english|easy|easier|clearer|concise|short\w*|brief|formal|corporate|professional|tone|tune|rewrite|redesign|rephrase|reword|make\s+it|want\s+it|change\s+the|less\s+harsh|not\s+harsh|too\s+harsh|very\s+harsh|intimidating|threatening|strict|cold|senior\w*|audience|refine|convert|format|translate)\b', low):
         return False
+    if is_followup_on_active_doc:
+        return True
     return bool(
         low.endswith('?')
         or _re.match(r"^(?:what'?s|whats|what|who|whose|where|when|why|how|which|is|are|can|could|does|do|did|explain|tell\s+me|list|summarize|find|check|show\s+me)\b", low)
@@ -364,7 +366,7 @@ async def redesign(
         if eff_design_profile and isinstance(doc_meta, dict) and not doc_meta.get('design_profile'):
             doc_meta['design_profile'] = eff_design_profile
 
-        if user_instruction and _is_question_intent(user_instruction):
+        if user_instruction and _is_question_intent(user_instruction, is_followup_on_active_doc=not bool(file)):
             qa_res = claria_service.answer_document_question(clean_source, user_instruction, conversation_history=history)
             if doc_meta:
                 qa_res['document_metadata'] = doc_meta
