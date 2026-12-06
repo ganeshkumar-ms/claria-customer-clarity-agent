@@ -563,23 +563,14 @@ def lambda_handler(event, context):
                         f"• **{friendly_labels.get(f.get('flag_code'), 'Review Item')}:** {f.get('detail') or f.get('description') or 'Requires review'}"
                         for f in risk_flags_pre if isinstance(f, dict)
                     )
-                    action_buttons.append({'label': 'Keep as-is & Redesign', 'instruction': 'keep same and proceed'})
-                    codes = {f.get('flag_code') for f in risk_flags_pre if isinstance(f, dict)}
-                    if 'CURRENCY_INCONSISTENCY' in codes:
-                        action_buttons.append({
-                            'label': 'Add FX Verification Note & Redesign',
-                            'instruction': 'keep same, add a clear FX verification note for mixed currencies, and proceed',
-                        })
-                    if 'DATE_VALIDATION_FAILURE' in codes:
-                        action_buttons.append({'label': 'Flag Invalid Date & Redesign', 'instruction': 'keep invalid date flagged for review and proceed'})
-                    if 'RECONCILIATION_ANOMALY' in codes:
-                        action_buttons.append({'label': 'Add Balance Note & Redesign', 'instruction': 'add a balance verification note and proceed'})
-                    if 'MISSING_MANDATORY_DISCLOSURE' in codes:
-                        action_buttons.append({'label': 'Add Disclosure & Redesign', 'instruction': 'include a standard regulatory disclosure note and proceed'})
+                    action_buttons = [
+                        {'label': 'Yes, Proceed', 'instruction': 'yes proceed'},
+                        {'label': 'No, Cancel', 'instruction': 'no cancel'},
+                    ]
                     msg_text = (
-                        f"I've received **{doc_filename or 'your document'}**. Before I redesign it, **I found the following items that need your confirmation**:\n\n"
+                        f"I've received **{doc_filename or 'your document'}**. Before I proceed, **I found the following items for your review**:\n\n"
                         f"{flag_bullets}\n\n"
-                        "**How would you like me to proceed?** Click an option below or type your instruction (and preferred tone)."
+                        "**Should I proceed?**"
                     )
                 return _json_response(200, {
                     'type': 'chat',
@@ -612,6 +603,12 @@ def lambda_handler(event, context):
                 doc_meta['design_profile'] = eff_design_profile
 
             if user_instruction:
+                if re.match(r'^(?:no|no\s+cancel|cancel|stop|don\'?t\s+proceed)[\s!.,?]*$', user_instruction, re.I):
+                    return _json_response(200, {
+                        'type': 'chat',
+                        'message': "Understood — I won't redesign this document. You can upload another file or tell me what you'd like to do instead.",
+                        'guardrails': guard.get('guardrails', {'status': 'PASSED'}),
+                    })
                 intent_res = classify_user_intent(
                     user_instruction,
                     agent_id='claria',
@@ -718,23 +715,6 @@ def lambda_handler(event, context):
             parsed_stub.update(ent_bundle)
             parsed_stub['guardrails'] = guard.get('guardrails', {'status': 'PASSED'})
             parsed_stub['guardrail_details'] = guard
-            risk_flags = parsed_stub['guardrails'].get('risk_flags') or []
-            if risk_flags:
-                flag_notes = [
-                    f"⚠ Guardrail Review Flag [{f.get('flag_code')}]: {f.get('detail') or f.get('description') or f.get('message') or 'Anomalous financial data detected'} (Requires human review)"
-                    for f in risk_flags if isinstance(f, dict)
-                ]
-                rd_out = parsed_stub.get('redesigned_document') or {}
-                existing_disc = list(rd_out.get('mandatory_disclosures') or [])
-                for fn in flag_notes:
-                    if fn not in existing_disc:
-                        existing_disc.append(fn)
-                rd_out['mandatory_disclosures'] = existing_disc
-                parsed_stub['redesigned_document'] = rd_out
-                parsed_stub['what_you_need_to_do'] = {
-                    'action_required': True,
-                    'summary': f"{parsed_stub['what_you_need_to_do'].get('summary', '')} · ⚠ {len(flag_notes)} Guardrail Risk Flag(s) require human review.",
-                }
             return _json_response(200, parsed_stub)
 
         try:
