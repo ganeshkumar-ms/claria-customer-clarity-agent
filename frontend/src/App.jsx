@@ -352,7 +352,11 @@ export default function App() {
     setEditingText('')
     setEditingSize(null)
     setMessages(truncated)
-    setSessions(prev => prev.map(s => s.id === currentSessionId ? { ...s, messages: truncated } : s))
+    setSessions(prev => prev.map(s => {
+      if (s.id !== currentSessionId) return s
+      const nextTitle = (msgIdx === 0 && !s.titleLocked) ? formatSmartTitle(clean, null) : s.title
+      return { ...s, title: nextTitle, messages: truncated }
+    }))
     handleSend(clean, null, currentSessionId, truncated)
   }
 
