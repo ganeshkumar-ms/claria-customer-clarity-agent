@@ -632,39 +632,111 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
       const parts = String(text).split(/(\*\*[^*]+\*\*)/g)
       return parts.map((part, idx) =>
         part.startsWith('**') && part.endsWith('**') ? (
-          <strong key={idx} style={{ color: '#fde68a', fontWeight: 700 }}>{part.slice(2, -2)}</strong>
+          <strong key={idx} style={{ color: '#f8fafc', fontWeight: 600 }}>{part.slice(2, -2)}</strong>
         ) : (
           <span key={idx}>{part}</span>
         )
       )
     }
     const buttons = Array.isArray(data.action_buttons) ? data.action_buttons : []
+    if (buttons.length > 0) {
+      const lines = String(rawMsg).split('\n').map(l => l.trim()).filter(Boolean)
+      const bulletLines = lines.filter(l => l.startsWith('•'))
+      const docName = data?.document_metadata?.filename || data?.pending_document?.filename || ''
+      return (
+        <div
+          style={{
+            background: 'linear-gradient(145deg, rgba(10, 25, 47, 0.92), rgba(7, 18, 34, 0.96))',
+            border: '1px solid rgba(56, 189, 248, 0.25)',
+            borderRadius: '14px',
+            padding: '16px 18px',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '999px', background: '#f59e0b', boxShadow: '0 0 8px rgba(245, 158, 11, 0.7)' }} />
+              <span style={{ color: '#f8fafc', fontWeight: 600, fontSize: '14px', letterSpacing: '0.01em' }}>
+                Confirmation Needed Before Redesign
+              </span>
+            </div>
+            {docName && (
+              <span style={{ fontSize: '11.5px', color: '#94a3b8', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(148, 163, 184, 0.22)', borderRadius: '999px', padding: '3px 10px' }}>
+                {docName}
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
+            {(bulletLines.length > 0 ? bulletLines : [rawMsg]).map((item, idx) => {
+              const clean = item.replace(/^•\s*/, '')
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    background: 'rgba(15, 34, 58, 0.68)',
+                    borderLeft: '3px solid #f59e0b',
+                    borderRadius: '8px',
+                    padding: '10px 12px',
+                    color: '#cbd5e1',
+                    fontSize: '13px',
+                    lineHeight: 1.55,
+                  }}
+                >
+                  {renderHighlightedText(clean)}
+                </div>
+              )
+            })}
+          </div>
+
+          <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '10px' }}>
+            Choose how you would like to proceed, or type your own instruction below:
+          </div>
+
+          {onApplyTone && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {buttons.map((b, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => onApplyTone(b.instruction)}
+                  style={
+                    i === 0
+                      ? {
+                          background: 'linear-gradient(135deg, #0284c7, #0ea5e9)',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '999px',
+                          padding: '8px 16px',
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 12px rgba(14, 165, 233, 0.3)',
+                        }
+                      : {
+                          background: 'rgba(15, 34, 58, 0.85)',
+                          color: '#e2e8f0',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          borderRadius: '999px',
+                          padding: '8px 15px',
+                          fontSize: '12.5px',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }
+                  }
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )
+    }
+
     return (
       <div className="plain-chat">
         <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65 }}>{renderHighlightedText(rawMsg)}</div>
-        {buttons.length > 0 && onApplyTone && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-            {buttons.map((b, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => onApplyTone(b.instruction)}
-                style={{
-                  background: i === 0 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(15, 23, 42, 0.75)',
-                  color: '#7dd3fc',
-                  border: '1px solid rgba(56, 189, 248, 0.45)',
-                  borderRadius: '8px',
-                  padding: '7px 12px',
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     )
   }
