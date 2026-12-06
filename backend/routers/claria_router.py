@@ -450,7 +450,7 @@ async def redesign(
         risk_flags = parsed_stub['guardrails'].get('risk_flags') or []
         if risk_flags:
             flag_notes = [
-                f"⚠ Guardrail Review Flag [{f.get('flag_code')}]: {f.get('message')} (Requires human review)"
+                f"⚠ Guardrail Review Flag [{f.get('flag_code')}]: {f.get('detail') or f.get('description') or f.get('message') or 'Anomalous financial data detected'} (Requires human review)"
                 for f in risk_flags if isinstance(f, dict)
             ]
             rd_out = parsed_stub.get('redesigned_document') or {}
