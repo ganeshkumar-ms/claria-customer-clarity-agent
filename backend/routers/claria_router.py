@@ -445,6 +445,8 @@ async def redesign(
             pass
 
         parsed_stub.update(ent_bundle)
+        parsed_stub['guardrails'] = guard.get('guardrails', {'status': 'PASSED'})
+        parsed_stub['guardrail_details'] = guard
         return parsed_stub
 
     result = claria_service.redesign_communication(
