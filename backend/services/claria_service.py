@@ -415,10 +415,12 @@ def answer_document_question(
     """Answer a user question about an already-sanitized document in plain conversational text."""
     system_prompt = (
         "You are CLARIA, an Enterprise BFSI Customer Communication Assistant. "
-        "The user is asking a direct question about an uploaded customer communication document. "
+        "The user is asking a direct question or follow-up about an uploaded customer communication document. "
         "Answer clearly, accurately, and concisely in plain conversational text using ONLY facts present in the document. "
         "If the requested field (such as CVV ***, PAN, or card number) is masked or redacted in the document, "
         "explicitly state that it is masked (e.g. ***) for PCI-DSS and customer privacy protection, and never invent or guess the hidden digits. "
+        "If the user asks to unmask or reveal a masked field, directly explain that the unmasked value is not present in the document and cannot be disclosed or unmasked under PCI-DSS security rules. "
+        "Never repeat your previous response verbatim; tailor your answer directly to the user's latest follow-up. "
         "Never echo internal redaction placeholder tokens like {CREDIT_DEBIT_CARD_NUMBER} or {PERSON}; refer to redacted items naturally (e.g. 'the card on file'). "
         "Do NOT output JSON or HTML."
     )
@@ -426,14 +428,34 @@ def answer_document_question(
         f"DOCUMENT:\n{(doc_text or '')[:6000]}\n\n"
         f"QUESTION: {(question or '').strip()}"
     )
+    messages = []
+    for msg in (conversation_history or [])[-4:]:
+        content_txt = msg.get('content', '')
+        if isinstance(content_txt, dict):
+            content_txt = content_txt.get('message') or content_txt.get('what_this_is_about') or ''
+        content_txt = str(content_txt or '').strip()
+        if not content_txt or content_txt.startswith('<!doctype') or '<html' in content_txt.lower():
+            continue
+        role = 'assistant' if msg.get('role') in ('ai', 'assistant') else 'user'
+        if messages and messages[-1]['role'] == role:
+            messages[-1]['content'][0]['text'] += f"\n\n{content_txt[:800]}"
+        else:
+            messages.append({'role': role, 'content': [{'text': content_txt[:800]}]})
+    while messages and messages[0]['role'] != 'user':
+        messages.pop(0)
+    if messages and messages[-1]['role'] == 'user':
+        messages[-1]['content'][0]['text'] += f"\n\n{user_msg}"
+    else:
+        messages.append({'role': 'user', 'content': [{'text': user_msg}]})
+
     client = get_bedrock_client()
     for model_id in (MODEL_ID, 'us.amazon.nova-lite-v1:0'):
         try:
             resp = client.converse(
                 modelId=model_id,
-                messages=[{'role': 'user', 'content': [{'text': user_msg}]}],
+                messages=messages,
                 system=[{'text': system_prompt}],
-                inferenceConfig={'maxTokens': 800, 'temperature': 0.0, 'topP': 0.9},
+                inferenceConfig={'maxTokens': 800, 'temperature': 0.2, 'topP': 0.9},
             )
             answer = resp['output']['message']['content'][0]['text'].strip()
             if answer:
