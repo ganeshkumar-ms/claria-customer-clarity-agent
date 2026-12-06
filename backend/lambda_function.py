@@ -773,7 +773,8 @@ def lambda_handler(event, context):
         if 'guardrails' not in result:
             g_src = (raw_doc_text or combined_text or '').strip()
             if g_src:
-                result['guardrails'] = guardrail_service.inspect_and_sanitize(g_src, is_document=True).get('guardrails')
+                from services import guardrail_service as _gs
+                result['guardrails'] = _gs.inspect_and_sanitize(g_src, is_document=True).get('guardrails')
 
         return _json_response(200, result)
 
