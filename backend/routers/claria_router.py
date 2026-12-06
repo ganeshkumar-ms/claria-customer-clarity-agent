@@ -336,15 +336,29 @@ async def redesign(
         clean_source = claria_service._extract_clean_document_text(raw_doc_text, guard.get('sanitized_text', raw_doc_text))
 
         # If user uploaded ONLY a file without specifying a tone/instruction, ask what to do, which tone, and how to redesign (no preset options)
+        risk_flags_pre = (guard.get('guardrails') or {}).get('risk_flags') or []
         if file and not user_instruction:
+            msg_text = (
+                f"I've received {doc_filename or 'your document'}. "
+                "What would you like me to do with this document — which tone should I use, and how would you like it redesigned?"
+            )
+            if risk_flags_pre:
+                flag_bullets = "\n".join(
+                    f"• [{f.get('flag_code')}] {f.get('detail') or f.get('description') or 'Requires review'}"
+                    for f in risk_flags_pre if isinstance(f, dict)
+                )
+                msg_text = (
+                    f"I've received {doc_filename or 'your document'}. Before I redesign it, our guardrails flagged the following items for your review:\n\n"
+                    f"{flag_bullets}\n\n"
+                    "Should I keep everything as-is and redesign it, or would you like me to standardize/change the flagged items (and which tone should I use)?"
+                )
             return {
                 'type': 'chat',
                 'awaiting_tone': True,
-                'message': (
-                    f"I've received {doc_filename or 'your document'}. "
-                    "What would you like me to do with this document — which tone should I use, and how would you like it redesigned?"
-                ),
+                'message': msg_text,
                 'document_metadata': doc_meta,
+                'guardrails': guard.get('guardrails', {'status': 'PASSED'}),
+                'guardrail_details': guard,
                 'pending_document': {
                     'filename': doc_filename or 'customer_communication.txt',
                     'raw_text': clean_source,
