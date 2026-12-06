@@ -373,6 +373,7 @@ async def redesign(
                 agent_id='claria',
                 has_document=True,
                 is_followup_on_active_doc=not bool(file),
+                conversation_history=history,
             )
             if intent_res['intent'] == 'clarify':
                 return {
