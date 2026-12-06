@@ -532,6 +532,15 @@ def lambda_handler(event, context):
         if not combined_text.strip() and not (raw_doc_text and raw_doc_text.strip()):
             return _json_response(400, {'detail': 'Please provide a communication text or upload a document.'})
 
+        _total_txt_len = len((user_instruction or '') + (raw_doc_text or ''))
+        if not file_obj and _total_txt_len > 60_000:
+            return _json_response(413, {
+                'type': 'chat',
+                'rejected': True,
+                'message': f"Input exceeds maximum safe analysis length ({_total_txt_len:,} > 60,000 characters).",
+                'guardrails': {'status': 'BLOCKED', 'triggered_rule': 'Payload Token Limit Exceeded'},
+            })
+
         # Fast single-LLM path when we have a document to redesign
         if raw_doc_text and raw_doc_text.strip():
             guard = claria_service.guardrail_service.inspect_and_sanitize(raw_doc_text)
