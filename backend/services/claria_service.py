@@ -413,49 +413,46 @@ def answer_document_question(
     conversation_history: list | None = None,
 ) -> dict:
     """Answer a user question about an already-sanitized document in plain conversational text."""
+    prev_assistant_msgs = []
+    for msg in (conversation_history or [])[-6:]:
+        if msg.get('role') in ('ai', 'assistant'):
+            txt = msg.get('content', '')
+            if isinstance(txt, dict):
+                txt = txt.get('message') or txt.get('what_this_is_about') or ''
+            txt = str(txt or '').strip()
+            if txt and not txt.startswith('<!doctype') and '<html' not in txt.lower():
+                prev_assistant_msgs.append(txt[:300])
+
+    avoid_repeat_note = ''
+    if prev_assistant_msgs:
+        avoid_repeat_note = (
+            f"\nPREVIOUS ASSISTANT REPLY (DO NOT repeat this wording; give a fresh, direct response to the new follow-up): "
+            f"{prev_assistant_msgs[-1]}"
+        )
+
     system_prompt = (
         "You are CLARIA, an Enterprise BFSI Customer Communication Assistant. "
-        "The user is asking a direct question or follow-up about an uploaded customer communication document. "
-        "Answer clearly, accurately, and concisely in plain conversational text using ONLY facts present in the document. "
-        "If the requested field (such as CVV ***, PAN, or card number) is masked or redacted in the document, "
-        "explicitly state that it is masked (e.g. ***) for PCI-DSS and customer privacy protection, and never invent or guess the hidden digits. "
-        "If the user asks to unmask or reveal a masked field, directly explain that the unmasked value is not present in the document and cannot be disclosed or unmasked under PCI-DSS security rules. "
-        "Never repeat your previous response verbatim; tailor your answer directly to the user's latest follow-up. "
+        "Answer the user's question or follow-up about the uploaded document clearly, accurately, and concisely in plain conversational text using ONLY facts present in the document. "
+        "If a requested field (such as CVV ***, PAN, or card number) is masked in the document, state that it is masked for PCI-DSS and privacy protection, and never invent or guess hidden digits. "
+        "Only if the user specifically asks to unmask or reveal a masked field, explain directly that the unmasked digits are not in the document and cannot be disclosed. "
+        "Never repeat a previous assistant reply verbatim — always vary your phrasing to address the user's exact follow-up. "
         "Never echo internal redaction placeholder tokens like {CREDIT_DEBIT_CARD_NUMBER} or {PERSON}; refer to redacted items naturally (e.g. 'the card on file'). "
         "Do NOT output JSON or HTML."
     )
     user_msg = (
-        f"DOCUMENT:\n{(doc_text or '')[:6000]}\n\n"
-        f"QUESTION: {(question or '').strip()}"
+        f"DOCUMENT:\n{(doc_text or '')[:6000]}"
+        f"{avoid_repeat_note}\n\n"
+        f"CURRENT USER FOLLOW-UP: {(question or '').strip()}"
     )
-    messages = []
-    for msg in (conversation_history or [])[-4:]:
-        content_txt = msg.get('content', '')
-        if isinstance(content_txt, dict):
-            content_txt = content_txt.get('message') or content_txt.get('what_this_is_about') or ''
-        content_txt = str(content_txt or '').strip()
-        if not content_txt or content_txt.startswith('<!doctype') or '<html' in content_txt.lower():
-            continue
-        role = 'assistant' if msg.get('role') in ('ai', 'assistant') else 'user'
-        if messages and messages[-1]['role'] == role:
-            messages[-1]['content'][0]['text'] += f"\n\n{content_txt[:800]}"
-        else:
-            messages.append({'role': role, 'content': [{'text': content_txt[:800]}]})
-    while messages and messages[0]['role'] != 'user':
-        messages.pop(0)
-    if messages and messages[-1]['role'] == 'user':
-        messages[-1]['content'][0]['text'] += f"\n\n{user_msg}"
-    else:
-        messages.append({'role': 'user', 'content': [{'text': user_msg}]})
 
     client = get_bedrock_client()
     for model_id in (MODEL_ID, 'us.amazon.nova-lite-v1:0'):
         try:
             resp = client.converse(
                 modelId=model_id,
-                messages=messages,
+                messages=[{'role': 'user', 'content': [{'text': user_msg}]}],
                 system=[{'text': system_prompt}],
-                inferenceConfig={'maxTokens': 800, 'temperature': 0.2, 'topP': 0.9},
+                inferenceConfig={'maxTokens': 800, 'temperature': 0.4, 'topP': 0.9},
             )
             answer = resp['output']['message']['content'][0]['text'].strip()
             if answer:
