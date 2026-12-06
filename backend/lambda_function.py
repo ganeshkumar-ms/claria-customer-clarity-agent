@@ -39,6 +39,19 @@ FUZZY_INTENT_WORDS = (
 )
 
 
+def _is_question_intent(text: str) -> bool:
+    """Detect whether the user is asking a Q&A question about the document rather than requesting a tone/redesign rewrite."""
+    low = (text or '').strip().lower()
+    if not low:
+        return False
+    if re.search(r'\b(?:rewrite|redesign|rephrase|reword|simplify|tone|formal|empathetic|warm|softer|gentler|friendly|make\s+it|convert|format)\b', low):
+        return False
+    return bool(
+        low.endswith('?')
+        or re.match(r"^(?:what'?s|whats|what|who|whose|where|when|why|how|which|is|are|can|could|does|do|did|explain|tell\s+me|list|summarize|find|check|show\s+me)\b", low)
+    )
+
+
 def _has_refinement_intent(text: str, has_active_doc: bool = False) -> bool:
     if not text or not text.strip():
         return False
@@ -573,6 +586,22 @@ def lambda_handler(event, context):
             )
             if eff_design_profile and isinstance(doc_meta, dict) and not doc_meta.get('design_profile'):
                 doc_meta['design_profile'] = eff_design_profile
+
+            if user_instruction and _is_question_intent(user_instruction):
+                qa_prompt = (
+                    f"DOCUMENT CONTEXT:\n{clean_source[:6000]}\n\n"
+                    f"USER QUESTION: {user_instruction}\n\n"
+                    "Answer the user's question directly and concisely in plain conversational text (type: 'chat'). "
+                    "If the user asks about a masked field (such as CVV ***, PAN, or card number), explain clearly that it is masked for PCI-DSS and privacy protection."
+                )
+                qa_res = claria_service.simplify_communication(qa_prompt, file_name='', conversation_history=history)
+                if not isinstance(qa_res, dict) or qa_res.get('type') != 'chat':
+                    ans = (qa_res or {}).get('what_this_is_about') or (qa_res or {}).get('message') or "I've reviewed the document—please let me know what specific detail you'd like clarified."
+                    qa_res = {'type': 'chat', 'message': ans}
+                if doc_meta:
+                    qa_res['document_metadata'] = doc_meta
+                qa_res.setdefault('guardrails', guard.get('guardrails', {'status': 'PASSED'}))
+                return _json_response(200, qa_res)
 
             effective_instruction = user_instruction or 'Redesign professionally for clarity while preserving all facts and disclosures.'
 
