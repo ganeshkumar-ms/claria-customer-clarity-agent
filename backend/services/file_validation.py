@@ -4,7 +4,14 @@ import zipfile
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
-AGENT_FILE_POLICY = {'name': 'CLARIA', 'supports_vision': True, 'supports_zip': True, 'max_bytes': 10485760, 'supported_formats': 'PDF (digital or scanned), Word (.docx), Excel (.xlsx), PowerPoint (.pptx), CSV, JSON, XML, YAML, SQL, HTML, Markdown (.md), TXT, Source Code, Images (.png, .jpg, .webp, .gif), and ZIP archives'}
+AGENT_FILE_POLICY = {
+    'name': 'CLARIA',
+    'supports_vision': True,
+    'supports_zip': False,
+    'max_bytes': 10485760,
+    'allowed_exts': {'.csv', '.docx', '.eml', '.jpeg', '.jpg', '.md', '.msg', '.pdf', '.png', '.rtf', '.txt', '.webp'},
+    'supported_formats': 'PDF, Word (.docx), TXT, Markdown (.md), RTF, Email (.eml, .msg), CSV, and Scanned Images (.png, .jpg, .webp)',
+}
 
 IMAGE_EXTS = {
     '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tiff', '.tif', '.ico', '.heic', '.avif',
