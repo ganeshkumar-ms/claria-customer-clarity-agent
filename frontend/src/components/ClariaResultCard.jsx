@@ -627,9 +627,44 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
   if (!data) return null
 
   if (data.type !== 'redesign') {
+    const rawMsg = data.message || JSON.stringify(data)
+    const renderHighlightedText = (text) => {
+      const parts = String(text).split(/(\*\*[^*]+\*\*)/g)
+      return parts.map((part, idx) =>
+        part.startsWith('**') && part.endsWith('**') ? (
+          <strong key={idx} style={{ color: '#fde68a', fontWeight: 700 }}>{part.slice(2, -2)}</strong>
+        ) : (
+          <span key={idx}>{part}</span>
+        )
+      )
+    }
+    const buttons = Array.isArray(data.action_buttons) ? data.action_buttons : []
     return (
       <div className="plain-chat">
-        <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{data.message || JSON.stringify(data)}</div>
+        <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65 }}>{renderHighlightedText(rawMsg)}</div>
+        {buttons.length > 0 && onApplyTone && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+            {buttons.map((b, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => onApplyTone(b.instruction)}
+                style={{
+                  background: i === 0 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(15, 23, 42, 0.75)',
+                  color: '#7dd3fc',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  borderRadius: '8px',
+                  padding: '7px 12px',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     )
   }

@@ -325,23 +325,45 @@ async def redesign(
         risk_flags_pre = (guard.get('guardrails') or {}).get('risk_flags') or []
         if file and not user_instruction:
             msg_text = (
-                f"I've received {doc_filename or 'your document'}. "
+                f"I've received **{doc_filename or 'your document'}**. "
                 "What would you like me to do with this document — which tone should I use, and how would you like it redesigned?"
             )
+            action_buttons = []
             if risk_flags_pre:
+                friendly_labels = {
+                    'CURRENCY_INCONSISTENCY': 'Mixed Currencies Detected',
+                    'DATE_VALIDATION_FAILURE': 'Invalid Date Found',
+                    'RECONCILIATION_ANOMALY': 'Balance Mismatch Found',
+                    'DUPLICATE_TRANSACTION': 'Duplicate Transaction Found',
+                    'MISSING_MANDATORY_DISCLOSURE': 'Missing Regulatory Disclosure',
+                }
                 flag_bullets = "\n".join(
-                    f"• [{f.get('flag_code')}] {f.get('detail') or f.get('description') or 'Requires review'}"
+                    f"• **{friendly_labels.get(f.get('flag_code'), 'Review Item')}:** {f.get('detail') or f.get('description') or 'Requires review'}"
                     for f in risk_flags_pre if isinstance(f, dict)
                 )
+                action_buttons.append({'label': 'Keep as-is & Redesign', 'instruction': 'keep same and proceed'})
+                codes = {f.get('flag_code') for f in risk_flags_pre if isinstance(f, dict)}
+                if 'CURRENCY_INCONSISTENCY' in codes:
+                    cur_detail = " ".join(str(f.get('detail') or '') for f in risk_flags_pre if f.get('flag_code') == 'CURRENCY_INCONSISTENCY')
+                    found_curs = [c for c in ('INR', 'USD', 'EUR', 'GBP') if c in cur_detail] or ['INR', 'USD']
+                    for c in found_curs[:3]:
+                        action_buttons.append({'label': f'Standardize to {c}', 'instruction': f'standardize all currencies to {c} and proceed'})
+                if 'DATE_VALIDATION_FAILURE' in codes:
+                    action_buttons.append({'label': 'Flag Invalid Date & Redesign', 'instruction': 'keep invalid date flagged for review and proceed'})
+                if 'RECONCILIATION_ANOMALY' in codes:
+                    action_buttons.append({'label': 'Add Balance Note & Redesign', 'instruction': 'add a balance verification note and proceed'})
+                if 'MISSING_MANDATORY_DISCLOSURE' in codes:
+                    action_buttons.append({'label': 'Add Disclosure & Redesign', 'instruction': 'include a standard regulatory disclosure note and proceed'})
                 msg_text = (
-                    f"I've received {doc_filename or 'your document'}. Before I redesign it, our guardrails flagged the following items for your review:\n\n"
+                    f"I've received **{doc_filename or 'your document'}**. Before I redesign it, **I found the following items that need your confirmation**:\n\n"
                     f"{flag_bullets}\n\n"
-                    "Should I keep everything as-is and redesign it, or would you like me to standardize/change the flagged items (and which tone should I use)?"
+                    "**How would you like me to proceed?** Click an option below or type your instruction (and preferred tone)."
                 )
             return {
                 'type': 'chat',
                 'awaiting_tone': True,
                 'message': msg_text,
+                'action_buttons': action_buttons,
                 'document_metadata': doc_meta,
                 'guardrails': guard.get('guardrails', {'status': 'PASSED'}),
                 'guardrail_details': guard,
