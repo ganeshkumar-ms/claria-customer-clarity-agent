@@ -495,8 +495,15 @@ export default function App() {
   }
 
   const handleSend = async (textToSend, fileToSend, targetSessionId = currentSessionId) => {
-    const content = (textToSend !== undefined ? textToSend : inputText).trim()
-    const file = fileToSend !== undefined ? fileToSend : attachedFile
+    let content = (textToSend !== undefined ? textToSend : inputText).trim()
+    let file = fileToSend !== undefined ? fileToSend : attachedFile
+
+    if (/^(?:retry|try\s+again|resend|re-?run)[\s!.,?]*$/i.test(content) && !file && window.__lastAgentSubmit) {
+      content = window.__lastAgentSubmit.text || content
+      file = window.__lastAgentSubmit.file || null
+    } else if (content || file) {
+      window.__lastAgentSubmit = { text: content, file: file || null }
+    }
 
     if (!content && !file) return
 
