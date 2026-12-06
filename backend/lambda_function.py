@@ -619,6 +619,26 @@ def lambda_handler(event, context):
                     qa_res.setdefault('guardrails', guard.get('guardrails', {'status': 'PASSED'}))
                     return _json_response(200, qa_res)
 
+            risk_flags_pre = (guard.get('guardrails') or {}).get('risk_flags') or []
+            if risk_flags_pre and not user_instruction:
+                flag_bullets = "\n".join(
+                    f"• [{f.get('flag_code')}] {f.get('detail') or f.get('description') or 'Requires review'}"
+                    for f in risk_flags_pre if isinstance(f, dict)
+                )
+                return _json_response(200, {
+                    'type': 'chat',
+                    'message': (
+                        "Before I redesign this document, our guardrails detected items that need your confirmation:\n\n"
+                        f"{flag_bullets}\n\n"
+                        "How would you like me to proceed?\n"
+                        "1. Keep all original figures/currencies as-is and redesign now (reply: 'keep same and proceed')\n"
+                        "2. Standardize or correct the flagged items (for example, tell me which currency/wording to use)"
+                    ),
+                    'document_metadata': doc_meta,
+                    'guardrails': guard.get('guardrails', {'status': 'PASSED'}),
+                    'guardrail_details': guard,
+                })
+
             effective_instruction = user_instruction or 'Redesign professionally for clarity while preserving all facts and disclosures.'
 
             ent_bundle = _run_enterprise_pipeline(
