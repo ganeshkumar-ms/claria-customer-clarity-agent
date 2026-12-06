@@ -622,6 +622,7 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
   const [deliverableTab, setDeliverableTab] = useState('redesigned') // 'redesigned' | 'compare' | 'original' | 'validation'
 
   const highlightedDoc = data?.highlighted_document || {}
+  const [clickedAction, setClickedAction] = useState(null)
   const rawText = highlightedDoc.raw_text || ''
 
   if (!data) return null
@@ -689,46 +690,54 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
             })}
           </div>
 
-          <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '10px' }}>
-            Choose how you would like to proceed, or type your own instruction below:
-          </div>
+          {!clickedAction && (
+            <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '10px' }}>
+              Choose how you would like to proceed, or type your own instruction below:
+            </div>
+          )}
 
           {onApplyTone && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {buttons.map((b, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => onApplyTone(b.instruction)}
-                  style={
-                    i === 0
-                      ? {
-                          background: 'linear-gradient(135deg, #0284c7, #0ea5e9)',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '999px',
-                          padding: '8px 16px',
-                          fontSize: '12.5px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          boxShadow: '0 4px 12px rgba(14, 165, 233, 0.3)',
-                        }
-                      : {
-                          background: 'rgba(15, 34, 58, 0.85)',
-                          color: '#e2e8f0',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          borderRadius: '999px',
-                          padding: '8px 15px',
-                          fontSize: '12.5px',
-                          fontWeight: 500,
-                          cursor: 'pointer',
-                        }
-                  }
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
+            clickedAction ? (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.16)', border: '1px solid rgba(16, 185, 129, 0.45)', color: '#6ee7b7', fontSize: '12px', fontWeight: 600 }}>
+                <span>✓</span>
+                <span>Selected: {clickedAction}</span>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {buttons.map((b, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => {
+                      setClickedAction(b.label)
+                      onApplyTone(b.instruction)
+                    }}
+                    style={{
+                      background: 'rgba(15, 34, 58, 0.85)',
+                      color: '#e2e8f0',
+                      border: '1px solid rgba(56, 189, 248, 0.38)',
+                      borderRadius: '999px',
+                      padding: '8px 15px',
+                      fontSize: '12.5px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'linear-gradient(135deg, #0284c7, #0ea5e9)'
+                      e.currentTarget.style.color = '#ffffff'
+                      e.currentTarget.style.borderColor = 'transparent'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'rgba(15, 34, 58, 0.85)'
+                      e.currentTarget.style.color = '#e2e8f0'
+                      e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.38)'
+                    }}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            )
           )}
         </div>
       )
