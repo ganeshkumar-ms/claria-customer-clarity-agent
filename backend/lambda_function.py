@@ -394,6 +394,16 @@ def lambda_handler(event, context):
         doc_filename = None
         prior_redesigned = None
         user_instruction = (text or '').strip()
+        if user_instruction:
+            user_guard = claria_service.guardrail_service.inspect_and_sanitize(user_instruction)
+            if user_guard.get('blocked'):
+                return _json_response(200, {
+                    'type': 'chat',
+                    'message': user_guard.get('message', 'The submitted request cannot be processed.'),
+                    'guardrail_status': 'BLOCKED',
+                    'guardrails': user_guard.get('guardrails', {'status': 'BLOCKED'}),
+                    'guardrail_details': user_guard,
+                })
         combined_text = text or ''
 
         if file_obj:

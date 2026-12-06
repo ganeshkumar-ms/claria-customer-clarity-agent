@@ -237,6 +237,17 @@ async def redesign(
         if user_instruction:
             combined_text += f"\nRecipient's Question / Note: {user_instruction}\n"
 
+    if user_instruction:
+        user_guard = claria_service.guardrail_service.inspect_and_sanitize(user_instruction)
+        if user_guard.get('blocked'):
+            return {
+                'type': 'chat',
+                'message': user_guard.get('message', 'The submitted request cannot be processed.'),
+                'guardrail_status': 'BLOCKED',
+                'guardrails': user_guard.get('guardrails', {'status': 'BLOCKED'}),
+                'guardrail_details': user_guard,
+            }
+
     # If no new file was uploaded, check if we have an active/pending document in this conversation
     is_pure_greeting = bool(
         user_instruction
