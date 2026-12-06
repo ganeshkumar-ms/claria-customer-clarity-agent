@@ -1,3 +1,5 @@
 {
+  "venvPath": "../taxora-taxonomy-agent/backend",
+  "venv": "venv",
   "extraPaths": ["backend"]
 }
