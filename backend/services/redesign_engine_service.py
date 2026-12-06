@@ -41,7 +41,7 @@ STRICT FIDELITY RULES (NEVER BREAK):
 Output ONLY valid JSON matching this schema:
 {
   "title": "<Document title visibly rewritten to match the requested tone while keeping the exact subject>",
-  "email_headers": {"from": "<Only if input is an email, else empty string>", "to": "<Only if input is an email, else empty string>", "subject": "<Tone-adapted email Subject ONLY if input is an email, else empty string>"},
+  "email_headers": {"from": "<Only if input is an email, else empty string>", "to": "<Only if input is an email, else empty string>", "subject": "<Tone-adapted email Subject ONLY if input is an email, else empty string — MUST be distinct from title, never repeat title verbatim>"},
   "deadline_label": "",
   "deadline": "<Exact deadline from input if one exists, else empty string>",
   "introduction": "<Opening 1-2 sentences from the input rewritten in the requested tone>",
@@ -539,10 +539,14 @@ def generate_redesigned_document(
         det_eh = det_baseline.get('email_headers')
         if det_eh:
             cur_eh = parsed.get('email_headers') if isinstance(parsed.get('email_headers'), dict) else {}
+            raw_subj = (cur_eh.get('subject') or det_eh.get('subject') or '').strip()
+            cur_title = (parsed.get('title') or '').strip()
+            if raw_subj and cur_title and raw_subj.lower() == cur_title.lower():
+                raw_subj = f"Important Information Regarding Your {cur_title}"
             parsed['email_headers'] = {
                 'from': cur_eh.get('from') or det_eh.get('from') or '',
                 'to': cur_eh.get('to') or det_eh.get('to') or '',
-                'subject': cur_eh.get('subject') or det_eh.get('subject') or parsed.get('title') or '',
+                'subject': raw_subj,
             }
         # Preserve any source tables from det_baseline if LLM omitted them
         det_tables = [s['table'] for s in (det_baseline.get('sections') or []) if s.get('table')]
@@ -1002,7 +1006,10 @@ def adapt_for_channel(
         )
         disclosure_note = "Mandatory disclosures included in agent script."
     else:
-        parts = [f"Subject: {title}", "", redesigned.get('salutation') or 'Dear Valued Customer,', "", intro, ""]
+        eh_subj = ((redesigned.get('email_headers') or {}).get('subject') or '').strip()
+    if not eh_subj or eh_subj.lower() == title.strip().lower():
+        eh_subj = f"Important Information Regarding Your {title}"
+    parts = [f"Subject: {eh_subj}", "", redesigned.get('salutation') or 'Dear Valued Customer,', "", intro, ""]
         parts.extend(key_points[:10])
         if disclosures:
             parts.append("")
