@@ -22,6 +22,7 @@ from services import (
     document_export_service,
     governance_store_service,
 )
+from services.enterprise_security import classify_user_intent
 
 REFINEMENT_INTENT_RE = (
     r'\b(?:empath\w*|harsh\w*|soft\w*|warm\w*|gentl\w*|kind\w*|compassion\w*|reassur\w*|'
@@ -593,12 +594,29 @@ def lambda_handler(event, context):
             if eff_design_profile and isinstance(doc_meta, dict) and not doc_meta.get('design_profile'):
                 doc_meta['design_profile'] = eff_design_profile
 
-            if user_instruction and _is_question_intent(user_instruction, is_followup_on_active_doc=not bool(file_obj)):
-                qa_res = claria_service.answer_document_question(clean_source, user_instruction, conversation_history=history)
-                if doc_meta:
-                    qa_res['document_metadata'] = doc_meta
-                qa_res.setdefault('guardrails', guard.get('guardrails', {'status': 'PASSED'}))
-                return _json_response(200, qa_res)
+            if user_instruction:
+                intent_res = classify_user_intent(
+                    user_instruction,
+                    agent_id='claria',
+                    has_document=True,
+                    is_followup_on_active_doc=not bool(file_obj),
+                )
+                if intent_res['intent'] == 'clarify':
+                    return _json_response(200, {
+                        'type': 'chat',
+                        'message': intent_res['clarification_message'],
+                        'document_metadata': doc_meta,
+                        'guardrails': guard.get('guardrails', {'status': 'PASSED'}),
+                    })
+                if intent_res['intent'] == 'qa':
+                    q_text = user_instruction
+                    if intent_res.get('corrections'):
+                        q_text = f"{user_instruction}\n(Clarified terms: {intent_res['normalized_text']})"
+                    qa_res = claria_service.answer_document_question(clean_source, q_text, conversation_history=history)
+                    if doc_meta:
+                        qa_res['document_metadata'] = doc_meta
+                    qa_res.setdefault('guardrails', guard.get('guardrails', {'status': 'PASSED'}))
+                    return _json_response(200, qa_res)
 
             effective_instruction = user_instruction or 'Redesign professionally for clarity while preserving all facts and disclosures.'
 

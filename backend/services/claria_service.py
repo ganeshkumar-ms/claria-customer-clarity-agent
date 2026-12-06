@@ -214,6 +214,15 @@ def redesign_communication(
         }
 
     sanitized_text = guardrail_result.get("sanitized_text", text)
+    if not raw_document_text:
+        from .enterprise_security import classify_user_intent
+        intent_res = classify_user_intent(sanitized_text, agent_id='claria', has_document=False)
+        if intent_res['intent'] == 'clarify':
+            return {
+                "type": "chat",
+                "message": intent_res['clarification_message'],
+                "guardrails": guardrail_result.get("guardrails", {"status": "PASSED"}),
+            }
     if raw_document_text:
         doc_guard = guardrail_service.inspect_and_sanitize(raw_document_text)
         if doc_guard.get('blocked'):
