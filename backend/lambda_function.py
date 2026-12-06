@@ -770,6 +770,11 @@ def lambda_handler(event, context):
                 )
                 result.update(ent_bundle)
 
+        if 'guardrails' not in result:
+            g_src = (raw_doc_text or combined_text or '').strip()
+            if g_src:
+                result['guardrails'] = guardrail_service.inspect_and_sanitize(g_src, is_document=True).get('guardrails')
+
         return _json_response(200, result)
 
     return _json_response(404, {'detail': f'Not found: {raw_path}'})
