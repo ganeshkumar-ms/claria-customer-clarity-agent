@@ -335,11 +335,9 @@ export default function App() {
     const clean = String(text || '').trim()
     if (!clean) return
     const grp = e?.currentTarget?.closest('.userMsgGroup')
-    const bubbleEl = grp?.querySelector('.bubble.user')
     const textEl = grp?.querySelector('.bubble.user > div > div:last-child, .bubble.user > div:last-child')
-    const bRect = bubbleEl?.getBoundingClientRect()
     const tRect = textEl?.getBoundingClientRect()
-    setEditingSize(bRect ? { width: bRect.width, height: tRect ? tRect.height : Math.max(22, bRect.height - 20) } : null)
+    setEditingSize(tRect ? { innerWidth: tRect.width, height: tRect.height } : null)
     setEditingMsgId(msgId)
     setEditingText(clean)
   }
@@ -944,10 +942,7 @@ export default function App() {
                   if (m.role === 'user') {
                     return (
                       <div key={m.id} className="userMsgGroup">
-                        <div
-                          className={`bubble user${m.file ? ' userBubbleWithFile' : ''}`}
-                          style={isEditing && editingSize?.width ? { boxSizing: 'border-box', width: `${editingSize.width}px`, minWidth: `${editingSize.width}px`, maxWidth: `${editingSize.width}px` } : undefined}
-                        >
+                        <div className={`bubble user${m.file ? ' userBubbleWithFile' : ''}`}>
                           <div>
                             {m.file && (
                               <button
@@ -976,26 +971,31 @@ export default function App() {
                               </button>
                             )}
                             {isEditing ? (
-                              <textarea
-                                className="userInlineTextarea"
+                              <div
+                                className="userInlineWrap"
                                 style={{
                                   marginTop: m.file ? '8px' : '0',
-                                  ...(editingSize?.height ? { height: `${editingSize.height}px` } : {}),
+                                  ...(editingSize ? { minWidth: `${editingSize.innerWidth}px`, minHeight: `${editingSize.height}px` } : {}),
                                 }}
-                                value={editingText}
-                                onChange={e => setEditingText(e.target.value)}
-                                onKeyDown={e => {
-                                  if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault()
-                                    handleSaveEditUserText(idx, editingText)
-                                  } else if (e.key === 'Escape') {
-                                    setEditingMsgId(null)
-                                    setEditingText('')
-                                    setEditingSize(null)
-                                  }
-                                }}
-                                autoFocus
-                              />
+                              >
+                                <div className="userInlineMirror" aria-hidden="true">{editingText + '\u200b'}</div>
+                                <textarea
+                                  className="userInlineTextarea"
+                                  value={editingText}
+                                  onChange={e => setEditingText(e.target.value)}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      e.preventDefault()
+                                      handleSaveEditUserText(idx, editingText)
+                                    } else if (e.key === 'Escape') {
+                                      setEditingMsgId(null)
+                                      setEditingText('')
+                                      setEditingSize(null)
+                                    }
+                                  }}
+                                  autoFocus
+                                />
+                              </div>
                             ) : (
                               hasUserText && (
                                 <div style={{ marginTop: m.file ? '8px' : '0' }}>{m.content}</div>
