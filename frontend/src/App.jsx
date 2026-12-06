@@ -913,75 +913,92 @@ export default function App() {
                   </div>
                 )}
 
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`bubble ${m.role === 'user' ? `user${m.file ? ' userBubbleWithFile' : ''}` : 'ai'}`}
-                  >
-                    {m.role === 'user' ? (
-                      <div>
-                        {m.file && (
-                          <button
-                            type="button"
-                            className="userFileCard"
-                            onClick={() => openDocument(m.file)}
-                            title="Open document"
-                          >
-                            <div className="userFileHeader">
-                              <div className="userFileLeft">
-                                <span className="userFileIcon" aria-hidden="true">
-                                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                    <polyline points="14 2 14 8 20 8" />
-                                  </svg>
-                                </span>
-                                <div className="userFileInfo">
-                                  <span className="userFileName" title={m.file.name}>{m.file.name}</span>
-                                  <span className="userFileMeta">
-                                    {m.file.size ? `${(m.file.size / 1024).toFixed(1)} KB` : 'DOCUMENT'}
-                                  </span>
+                {messages.map((m) => {
+                  const hasUserText = m.role === 'user' && m.content && String(m.content).trim() && !m.content.startsWith('[Uploaded Communication:') && !m.content.startsWith('[File:')
+                  if (m.role === 'user') {
+                    return (
+                      <div key={m.id} className="userMsgGroup">
+                        <div className={`bubble user${m.file ? ' userBubbleWithFile' : ''}`}>
+                          <div>
+                            {m.file && (
+                              <button
+                                type="button"
+                                className="userFileCard"
+                                onClick={() => openDocument(m.file)}
+                                title="Open document"
+                              >
+                                <div className="userFileHeader">
+                                  <div className="userFileLeft">
+                                    <span className="userFileIcon" aria-hidden="true">
+                                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                      </svg>
+                                    </span>
+                                    <div className="userFileInfo">
+                                      <span className="userFileName" title={m.file.name}>{m.file.name}</span>
+                                      <span className="userFileMeta">
+                                        {m.file.size ? `${(m.file.size / 1024).toFixed(1)} KB` : 'DOCUMENT'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className="userFileViewBtn">Open</span>
                                 </div>
-                              </div>
-                              <span className="userFileViewBtn">Open</span>
-                            </div>
-                          </button>
-                        )}
-                        {m.content && String(m.content).trim() && !m.content.startsWith('[Uploaded Communication:') && !m.content.startsWith('[File:') && (
-                          <>
-                            <div style={{ marginTop: m.file ? '8px' : '0' }}>{m.content}</div>
-                            <div className="userMsgActions">
-                              <button
-                                type="button"
-                                className={`userMsgActionBtn${copiedMsgId === m.id ? ' copied' : ''}`}
-                                onClick={() => handleCopyUserText(m.id, m.content)}
-                                title="Copy input"
-                                aria-label="Copy input"
-                              >
-                                {copiedMsgId === m.id ? '✓ Copied' : 'Copy'}
                               </button>
-                              <button
-                                type="button"
-                                className="userMsgActionBtn"
-                                onClick={() => handleEditUserText(m.content)}
-                                title="Edit input"
-                                aria-label="Edit input"
-                              >
-                                Edit
-                              </button>
-                            </div>
-                          </>
+                            )}
+                            {hasUserText && (
+                              <div style={{ marginTop: m.file ? '8px' : '0' }}>{m.content}</div>
+                            )}
+                          </div>
+                        </div>
+                        {hasUserText && (
+                          <div className="userMsgActions">
+                            <button
+                              type="button"
+                              className={`userMsgActionBtn${copiedMsgId === m.id ? ' copied' : ''}`}
+                              onClick={() => handleCopyUserText(m.id, m.content)}
+                              title={copiedMsgId === m.id ? 'Copied' : 'Copy'}
+                              aria-label="Copy"
+                            >
+                              {copiedMsgId === m.id ? (
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              ) : (
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                </svg>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="userMsgActionBtn"
+                              onClick={() => handleEditUserText(m.content)}
+                              title="Edit"
+                              aria-label="Edit"
+                            >
+                              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                              </svg>
+                            </button>
+                          </div>
                         )}
                       </div>
-                    ) : (
+                    )
+                  }
+                  return (
+                    <div key={m.id} className="bubble ai">
                       <ClariaResultCard
                         data={m.content}
                         documentMetadata={m.document_metadata || m.content?.document_metadata}
                         onOpenDocument={openDocument}
                         onApplyTone={(instruction) => handleSend(instruction, null)}
                       />
-                    )}
-                  </div>
-                ))}
+                    </div>
+                  )
+                })}
 
                 {isThinking && (
                   <div className="thinking">
