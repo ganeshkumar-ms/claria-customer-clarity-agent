@@ -5458,7 +5458,8 @@ mark.cmp-red { background: rgba(239, 68, 68, 0.22); color: #fecaca; padding: 1px
 }
 
 .bubble.user:has(.userInlineEdit) {
-  width: min(88%, 620px);
+  width: min(88%, 620px) !important;
+  max-width: min(88%, 620px) !important;
 }
 .userInlineEdit {
   display: flex;
@@ -5467,8 +5468,10 @@ mark.cmp-red { background: rgba(239, 68, 68, 0.22); color: #fecaca; padding: 1px
   width: 100%;
 }
 .userInlineTextarea {
-  width: 100%;
-  height: 76px;
+  width: 100% !important;
+  height: 76px !important;
+  min-height: 76px !important;
+  max-height: 76px !important;
   background: rgba(2, 10, 22, 0.72);
   border: 1px solid rgba(56, 189, 248, 0.42);
   border-radius: 10px;
@@ -5477,10 +5480,13 @@ mark.cmp-red { background: rgba(239, 68, 68, 0.22); color: #fecaca; padding: 1px
   font-size: 14px;
   line-height: 1.5;
   padding: 8px 10px;
-  resize: none;
-  overflow-y: auto;
+  resize: none !important;
+  overflow-y: auto !important;
   outline: none;
   box-sizing: border-box;
+}
+.userInlineTextarea::-webkit-resizer {
+  display: none !important;
 }
 .userInlineTextarea:focus {
   border-color: #38bdf8;
