@@ -310,7 +310,7 @@ async def redesign(
 
     # Fast single-LLM path when we have a document to redesign (avoids double Bedrock timeout on Lambda)
     if raw_doc_text and raw_doc_text.strip():
-        guard = claria_service.guardrail_service.inspect_and_sanitize(raw_doc_text)
+        guard = claria_service.guardrail_service.inspect_and_sanitize(raw_doc_text, is_document=True)
         if guard.get('blocked'):
             return {
                 'type': 'chat',

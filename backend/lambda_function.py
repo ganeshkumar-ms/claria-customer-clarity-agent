@@ -700,7 +700,7 @@ def lambda_handler(event, context):
 
         # Fast single-LLM path when we have a document to redesign
         if raw_doc_text and raw_doc_text.strip():
-            guard = claria_service.guardrail_service.inspect_and_sanitize(raw_doc_text)
+            guard = claria_service.guardrail_service.inspect_and_sanitize(raw_doc_text, is_document=True)
             if guard.get('blocked'):
                 return _json_response(200, {
                     'type': 'chat',
@@ -841,7 +841,7 @@ def lambda_handler(event, context):
             pipeline_source = clean_source
             if is_fix_all:
                 pipeline_source, _applied_fixes = _apply_fix_all_corrections(clean_source, risk_flags_pre)
-                guard = claria_service.guardrail_service.inspect_and_sanitize(pipeline_source)
+                guard = claria_service.guardrail_service.inspect_and_sanitize(pipeline_source, is_document=True)
                 flag_summary = "; ".join(
                     f"{f.get('flag_code')}: {f.get('detail') or f.get('description') or ''}"
                     for f in (risk_flags_pre or []) if isinstance(f, dict)

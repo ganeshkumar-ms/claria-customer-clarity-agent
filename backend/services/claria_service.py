@@ -226,7 +226,7 @@ def redesign_communication(
         if intent_res['intent'] == 'qa':
             sanitized_text = f"{sanitized_text}{build_domain_scope_instruction('claria')}"
     if raw_document_text:
-        doc_guard = guardrail_service.inspect_and_sanitize(raw_document_text)
+        doc_guard = guardrail_service.inspect_and_sanitize(raw_document_text, is_document=True)
         if doc_guard.get('blocked'):
             return {
                 "type": "chat",
