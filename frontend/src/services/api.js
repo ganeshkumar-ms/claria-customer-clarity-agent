@@ -14,8 +14,10 @@ if (!axios.__friendlyInterceptorInstalled) {
     } else if (data && typeof data === 'object') {
       try { bodyBytes = new Blob([JSON.stringify(data)]).size; } catch (_) {}
     }
-    if (bodyBytes > 6 * 1024 * 1024) {
-      return Promise.reject(new Error('File or input exceeds the 6 MB upload limit and cannot be accepted. Please upload a smaller file under 6 MB.'));
+    config.__reqBytes = bodyBytes;
+    config.__hasFile = (typeof FormData !== 'undefined' && data instanceof FormData) || bodyBytes > 4 * 1024 * 1024;
+    if (bodyBytes > 5.5 * 1024 * 1024) {
+      return Promise.reject(new Error('This file exceeds the 6 MB upload limit and cannot be accepted. Please upload a smaller file.'));
     }
     return config;
   });
@@ -36,9 +38,12 @@ if (!axios.__friendlyInterceptorInstalled) {
       }
       if (!err || !err.response) {
         const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+        const isLargeFile = Boolean(err?.config?.__hasFile);
         const msg = offline
           ? 'No internet connection. Please check your network and retry.'
-          : 'Unable to connect right now. Please check your internet connection or try a file under 6 MB.';
+          : isLargeFile
+          ? 'This file exceeds the 6 MB upload limit and cannot be accepted. Please upload a smaller file.'
+          : 'Unable to connect right now. Please check your internet connection and try again.';
         return Promise.reject(new Error(msg));
       }
       const { status, data } = err.response;
