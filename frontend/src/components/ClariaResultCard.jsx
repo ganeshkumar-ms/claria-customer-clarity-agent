@@ -681,11 +681,6 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
                 {docName}
               </span>
             )}
-            {data?.trace_id && (
-              <span style={{ fontSize: '11px', color: '#7dd3fc', background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '999px', padding: '3px 10px', fontFamily: 'monospace' }}>
-                Trace: {data.trace_id}
-              </span>
-            )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
@@ -766,11 +761,6 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
     return (
       <div className="plain-chat">
         <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65 }}>{renderHighlightedText(rawMsg)}</div>
-        {data?.trace_id && (
-          <div style={{ marginTop: '8px', fontSize: '11px', color: '#7dd3fc', opacity: 0.85, fontFamily: 'monospace' }}>
-            Trace: {data.trace_id}
-          </div>
-        )}
       </div>
     )
   }
