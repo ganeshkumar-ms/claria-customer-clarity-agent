@@ -313,6 +313,42 @@ export default function App() {
   const [inputText, setInputText] = useState('')
   const [homeInputText, setHomeInputText] = useState('')
   const [attachedFile, setAttachedFile] = useState(null)
+
+  useEffect(() => {
+    const extractFiles = (dt) => {
+      if (!dt) return []
+      if (dt.files && dt.files.length > 0) return Array.from(dt.files)
+      if (dt.items) {
+        return Array.from(dt.items).filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean)
+      }
+      return []
+    }
+    const onDragOver = (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault()
+    }
+    const onDrop = (e) => {
+      const files = extractFiles(e.dataTransfer)
+      if (files.length > 0) {
+        e.preventDefault()
+        setAttachedFile(files[0])
+      }
+    }
+    const onPaste = (e) => {
+      const files = extractFiles(e.clipboardData)
+      if (files.length > 0) {
+        e.preventDefault()
+        setAttachedFile(files[0])
+      }
+    }
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('drop', onDrop)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('drop', onDrop)
+      window.removeEventListener('paste', onPaste)
+    }
+  }, [])
   const [isThinking, setIsThinking] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editingTitle, setEditingTitle] = useState(false)
