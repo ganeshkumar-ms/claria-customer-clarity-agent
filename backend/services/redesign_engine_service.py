@@ -66,7 +66,7 @@ def _get_bedrock_client():
     return boto3.client(
         'bedrock-runtime',
         region_name=region,
-        config=Config(read_timeout=20, connect_timeout=3, retries={'max_attempts': 1}),
+        config=Config(read_timeout=16, connect_timeout=4, retries={'max_attempts': 0}),
     )
 
 

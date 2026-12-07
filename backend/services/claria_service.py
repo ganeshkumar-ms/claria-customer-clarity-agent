@@ -1,4 +1,5 @@
 import boto3
+from botocore.config import Config
 import json
 import os
 import re
@@ -21,6 +22,7 @@ def get_bedrock_client():
     return boto3.client(
         'bedrock-runtime',
         region_name=os.getenv('AWS_DEFAULT_REGION') or os.getenv('AWS_REGION') or 'us-east-1',
+        config=Config(read_timeout=16, connect_timeout=4, retries={'max_attempts': 0}),
     )
 
 
