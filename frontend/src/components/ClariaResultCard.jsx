@@ -151,7 +151,7 @@ function buildStandaloneRedesignedHtml(rd) {
     <hr />
     <h2>${esc(rd.closing_heading || 'Thank you for your cooperation')}</h2>
     ${rd.closing_text ? `<p>${esc(rd.closing_text)}</p>` : ''}
-    <div class="signoff"><strong>${esc(rd.sign_off_division || 'Commercial Banking Division')}</strong><span>${esc(rd.sign_off_institution || 'Northridge Commercial Bank')}</span></div>
+    ${(rd.sign_off_division || rd.sign_off_institution) ? `<div class="signoff">${rd.sign_off_division ? `<strong>${esc(rd.sign_off_division)}</strong>` : ''}${rd.sign_off_institution ? `<span>${esc(rd.sign_off_institution)}</span>` : ''}</div>` : ''}
     ${rd.footer_note ? `<p class="footnote">${esc(rd.footer_note)}</p>` : ''}
     <div class="pgFoot"><span>${esc(rd.page_footer_left)}</span><span>Page 1</span></div>
   </div>
@@ -202,10 +202,11 @@ function buildStandaloneRedesignedTxt(rd) {
     '------------------------------------------------------------',
     rd.closing_heading || 'Thank you for your cooperation',
     rd.closing_text || '',
-    '',
-    rd.sign_off_division || 'Commercial Banking Division',
-    rd.sign_off_institution || 'Northridge Commercial Bank'
+    ''
   )
+  if (rd.sign_off_division || rd.sign_off_institution) {
+    lines.push(rd.sign_off_division || '', rd.sign_off_institution || '')
+  }
   return lines.join('\n')
 }
 
@@ -217,10 +218,10 @@ function OriginalFormalDocumentSheet({ rawText, rd, sourceFilename }) {
     .trim()
 
   const lines = cleaned.split('\n').map(l => l.trim()).filter(Boolean)
-  const institution = (rd.sign_off_institution || 'NORTHRIDGE COMMERCIAL BANK').toUpperCase()
-  const division = (rd.sign_off_division || 'COMMERCIAL BANKING DIVISION').toUpperCase()
+  const institution = (rd.sign_off_institution || '').toUpperCase()
+  const division = (rd.sign_off_division || '').toUpperCase()
 
-  const subjLine = lines.find(l => /^subject\s*:/i.test(l)) || 'Subject: Submission of Annual Financial Statements – Commercial Loan Account'
+  const subjLine = lines.find(l => /^subject\s*:/i.test(l)) || ''
   const flatRaw = cleaned.replace(/\s+/g, ' ')
   const rawDateM = flatRaw.match(/\bDate\b[\s:|]*(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})/i)
   const rawRefM = flatRaw.match(/\b(?:Communication\s+)?Reference\b[\s:|]*([A-Z]{2,6}[-/]\d{4}[-/]\d{3,6})/i)
@@ -234,14 +235,16 @@ function OriginalFormalDocumentSheet({ rawText, rd, sourceFilename }) {
     if (!val || /^exact\s+/i.test(val.trim()) || val.trim() === '[TO BE CONFIRMED]') return fallback
     return val
   }
-  const dateVal = rawDateM ? rawDateM[1].trim() : getVal('date', '18 November 2026')
-  const refVal = rawRefM ? rawRefM[1].trim() : getVal('reference', 'CCB-2026-0148')
-  const custVal = rawCustM ? rawCustM[1].replace(/\s+/g, ' ').trim() : getVal('customer', 'Greenfield Agricultural Enterprises Ltd.')
-  const loanVal = rawLoanM ? rawLoanM[1].trim() : getVal('loan', 'CL-2024-00871')
+  const dateVal = rawDateM ? rawDateM[1].trim() : getVal('date', '—')
+  const refVal = rawRefM ? rawRefM[1].trim() : getVal('reference', '—')
+  const custVal = rawCustM ? rawCustM[1].replace(/\s+/g, ' ').trim() : getVal('customer', '—')
+  const loanVal = rawLoanM ? rawLoanM[1].trim() : getVal('loan', '—')
 
   // Group remaining body lines into numbered formal sections or paragraphs
   const bodyLines = lines.filter(l => {
-    if (/^(?:NORTHRIDGE|COMMERCIAL BANKING|CUSTOMER COMMUNICATION NOTICE|Subject\s*:)/i.test(l)) return false
+    if (institution && l.toUpperCase() === institution) return false
+    if (division && l.toUpperCase() === division) return false
+    if (/^(?:CUSTOMER COMMUNICATION NOTICE|Subject\s*:)/i.test(l)) return false
     if (/^(?:Date|Customer|Communication Reference|Account Reference|Page\s+\d+)\b/i.test(l) && l.length < 75) return false
     if (/\| Customer Communication Notice$/i.test(l)) return false
     return true
@@ -303,7 +306,7 @@ function OriginalFormalDocumentSheet({ rawText, rd, sourceFilename }) {
       </div>
 
       <div className="claria-exec-page-footer">
-        <span>{rd.sign_off_institution || 'Northridge Commercial Bank'} | Customer Communication Notice</span>
+        <span>{rd.sign_off_institution || sourceFilename || 'Customer Communication'}</span>
         <span>Original Input Document</span>
       </div>
     </div>
