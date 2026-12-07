@@ -2,6 +2,23 @@ import axios from 'axios'
 
 if (!axios.__friendlyInterceptorInstalled) {
   axios.__friendlyInterceptorInstalled = true;
+  axios.interceptors.request.use((config) => {
+    const data = config?.data;
+    let bodyBytes = 0;
+    if (typeof data === 'string') {
+      bodyBytes = new Blob([data]).size;
+    } else if (typeof FormData !== 'undefined' && data instanceof FormData) {
+      for (const val of data.values()) {
+        bodyBytes += (val && typeof val === 'object' && typeof val.size === 'number') ? val.size : new Blob([String(val)]).size;
+      }
+    } else if (data && typeof data === 'object') {
+      try { bodyBytes = new Blob([JSON.stringify(data)]).size; } catch (_) {}
+    }
+    if (bodyBytes > 6 * 1024 * 1024) {
+      return Promise.reject(new Error('File or input exceeds the 6 MB upload limit and cannot be accepted. Please upload a smaller file under 6 MB.'));
+    }
+    return config;
+  });
   axios.interceptors.response.use(
     (response) => {
       if (typeof response.data === 'string') {
@@ -21,7 +38,7 @@ if (!axios.__friendlyInterceptorInstalled) {
         const offline = typeof navigator !== 'undefined' && !navigator.onLine;
         const msg = offline
           ? 'No internet connection. Please check your network and retry.'
-          : 'Could not reach the agent API (network/CORS block or payload exceeds 6 MB). Keep uploads under 6 MB or verify the backend is running.';
+          : 'Unable to connect right now. Please check your internet connection or try a file under 6 MB.';
         return Promise.reject(new Error(msg));
       }
       const { status, data } = err.response;
