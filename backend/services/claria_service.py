@@ -169,6 +169,7 @@ def _match_quick_conversational(user_text: str, conversation_history: list):
 
 def _extract_clean_document_text(text: str, raw_document_text: str | None = None) -> str:
     cleaned = raw_document_text if (raw_document_text and raw_document_text.strip()) else (text or '')
+    cleaned = re.sub(r'</?\s*untrusted_document_data\b[^>]*>', '', cleaned, flags=re.IGNORECASE)
     if '==================== ORIGINAL COMMUNICATION ====================\n' in cleaned:
         try:
             cleaned = cleaned.split('==================== ORIGINAL COMMUNICATION ====================\n', 1)[1]
