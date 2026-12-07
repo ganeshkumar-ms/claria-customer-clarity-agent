@@ -738,7 +738,7 @@ export default function App() {
         role: 'ai',
         content: {
           type: 'chat',
-          message: `Unable to connect to CLARIA Intelligence Engine: ${err.message || 'Please check your connection.'}`
+          message: `CLARIA encountered an error: ${err.message || 'Please check your connection.'}`
         },
         isNew: true,
         timestamp: new Date().toLocaleTimeString()
