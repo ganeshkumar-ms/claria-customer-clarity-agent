@@ -17,7 +17,9 @@ if (!axios.__friendlyInterceptorInstalled) {
     config.__reqBytes = bodyBytes;
     config.__hasFile = (typeof FormData !== 'undefined' && data instanceof FormData) || bodyBytes > 4 * 1024 * 1024;
     if (bodyBytes > 5.5 * 1024 * 1024) {
-      return Promise.reject(new Error('This file exceeds the 6 MB upload limit and cannot be accepted. Please upload a smaller file.'));
+      const sizeErr = new Error('This file exceeds the 6 MB upload limit and cannot be accepted. Please upload a smaller file.');
+      sizeErr.__isSizeLimitError = true;
+      return Promise.reject(sizeErr);
     }
     return config;
   });
@@ -32,6 +34,9 @@ if (!axios.__friendlyInterceptorInstalled) {
       return response;
     },
     (err) => {
+      if (err && err.__isSizeLimitError) {
+        return Promise.reject(err);
+      }
       if (err && err.code === 'ECONNABORTED') {
         err.message = 'Request timed out after 60s. Try a smaller document or retry.';
         return Promise.reject(err);
