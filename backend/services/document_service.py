@@ -262,7 +262,7 @@ def _analyze_image_with_bedrock(file_bytes: bytes, ext: str) -> str:
             }],
             inferenceConfig={'maxTokens': 2500, 'temperature': 0.0}
         )
-        return res['output']['message']['content'][0]['text'].strip()
+        return re.sub(r'</?\s*untrusted_document_data\b[^>]*>', '', res['output']['message']['content'][0]['text'], flags=re.I).strip()
     except Exception:
         return ''
 
@@ -289,7 +289,7 @@ def _extract_pdf_with_bedrock(file_bytes: bytes) -> str:
             }],
             inferenceConfig={'maxTokens': 2000, 'temperature': 0.0}
         )
-        return res['output']['message']['content'][0]['text'].strip()
+        return re.sub(r'</?\s*untrusted_document_data\b[^>]*>', '', res['output']['message']['content'][0]['text'], flags=re.I).strip()
     except Exception:
         return ''
 
@@ -370,7 +370,7 @@ def _extract_large_pdf_with_bedrock_images(file_bytes: bytes) -> str:
             messages=[{'role': 'user', 'content': content_blocks}],
             inferenceConfig={'maxTokens': 2000, 'temperature': 0.0}
         )
-        return res['output']['message']['content'][0]['text'].strip()
+        return re.sub(r'</?\s*untrusted_document_data\b[^>]*>', '', res['output']['message']['content'][0]['text'], flags=re.I).strip()
     except Exception:
         return ''
 
