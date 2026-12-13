@@ -808,7 +808,7 @@ export default function App() {
                       setHomeInputText('')
                     }
                   }}
-                  placeholder="Paste customer communication or attach a file..."
+                  placeholder="Message CLARIA or attach a customer communication..."
                   aria-label="Start redesign"
                 />
 
@@ -968,7 +968,7 @@ export default function App() {
                     </div>
                     <b style={{ display: 'block', color: '#fff', fontSize: '18px' }}>Start a new clarity redesign with CLARIA</b>
                     <p style={{ fontSize: '14.5px', lineHeight: '1.65', marginTop: '10px', marginBottom: 0 }}>
-                      Attach a customer letter, overdue notice, or policy update — or paste text below — to rewrite it in an empathetic, plain-English layout while preserving every date, amount, and legal disclosure.
+                      Attach a customer letter, overdue notice, or policy update to rewrite it in an empathetic, plain-English layout while preserving every date, amount, and legal disclosure.
                     </p>
                   </div>
                 )}

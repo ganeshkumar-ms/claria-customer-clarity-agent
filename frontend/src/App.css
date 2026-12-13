@@ -271,7 +271,7 @@ header {
 }
 
 .prompt input::placeholder {
-  color: #94a3b8;
+  color: rgba(56, 189, 248, 0.48);
 }
 
 .send {
@@ -5526,4 +5526,14 @@ mark.cmp-red { background: rgba(239, 68, 68, 0.22); color: #fecaca; padding: 1px
 .userInlineSaveBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Standardized translucent blue placeholders across all inputs */
+input::placeholder,
+textarea::placeholder,
+.prompt input::placeholder,
+.composer input::placeholder,
+#input::placeholder {
+  color: rgba(56, 189, 248, 0.48) !important;
+  opacity: 1 !important;
 }
