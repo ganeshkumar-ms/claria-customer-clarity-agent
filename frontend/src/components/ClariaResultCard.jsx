@@ -1,3 +1,4 @@
+import { ResultErrorBoundary } from './ErrorBoundary.jsx'
 import { useState } from 'react'
 import { absApiUrl } from '../services/api'
 
@@ -1073,10 +1074,18 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
   )
 }
 
-export default function ClariaResultCard(props) {
+function _SafeWrapped_ClariaResultCard(props) {
   const g = props?.guardrails || props?.data?.guardrails || props?.data?.guardrail_details?.guardrails;
   if (props?.data?.rejected || props?.data?.rejection_details || props?.data?.guardrail_status === 'BLOCKED' || props?.data?.guardrail_details?.blocked || g?.status === 'BLOCKED') {
     return <GuardrailAlertCard data={props?.data} guardrails={g} />;
   }
   return <_InnerClariaResultCard {...props} />;
+}
+
+export default function ClariaResultCard(props) {
+  return (
+    <ResultErrorBoundary data={props?.data || props?.result}>
+      <_SafeWrapped_ClariaResultCard {...props} />
+    </ResultErrorBoundary>
+  )
 }
