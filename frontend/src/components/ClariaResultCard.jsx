@@ -770,7 +770,7 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
 
   const sourceFilename =
     documentMetadata?.filename ||
-    (highlightedDoc.source_filename && highlightedDoc.source_filename !== 'notice.txt' ? highlightedDoc.source_filename : '') ||
+    highlightedDoc.source_filename ||
     'Customer_Communication.pdf'
 
   const inputExt = (sourceFilename.split('.').pop() || 'pdf').toLowerCase()
