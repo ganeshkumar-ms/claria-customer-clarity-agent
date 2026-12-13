@@ -490,12 +490,19 @@ def generate_redesigned_document(
     ]
     if tone_info.get('preserve_fee_table'):
         prompt_lines.append("CRITICAL: Preserve the original fee table structure and every numeric value verbatim.")
-    if 'FIX ALL FLAGGED ISSUES' in (instruction or ''):
+    is_correction_mode = 'FIX ALL FLAGGED ISSUES' in (instruction or '')
+    if is_correction_mode:
         prompt_lines.append(
             "CORRECTION MODE (OVERRIDE): The user explicitly requested to FIX ALL flagged anomalies and missing disclosures in the redesigned document. "
+            "STRICT ZERO-HALLUCINATION: NEVER invent Account Number, Account Holder Name, Customer Name, or any metadata row not present in the source. "
             "Do NOT repeat invalid calendar dates (e.g., replace February 30/31 or April 31 with a valid month-end calendar date), "
-            "do NOT leave balance mismatches unreconciled (recalculate Closing Balance = Opening + Credits - Debits and state the reconciled balance clearly), "
-            "remove duplicate transactions if flagged, standardize mixed currencies if flagged, and ADD a complete Customer Support, Grievance Redressal & Regulatory Disclosure section if missing."
+            "remove duplicate transactions if flagged, "
+            "CURRENCY CONVERSION: NEVER swap a foreign currency symbol to Rs./INR at 1:1 (e.g., NEVER write $5,000.00 as Rs. 5,000.00). "
+            "Convert any foreign currency amount to INR using the document's stated FX rate if present, or an explicitly labeled indicative FX rate "
+            "(1 USD = Rs. 84.00, 1 EUR = Rs. 91.00, 1 GBP = Rs. 106.00), showing both the converted INR figure and original foreign amount "
+            "(e.g., 'Rs. 420,000.00 (converted from $5,000.00 at indicative rate 1 USD = Rs. 84.00)'), "
+            "recalculate Closing Balance = Opening + Credits - Debits using the converted INR figures, "
+            "and ADD a complete Customer Support, Grievance Redressal & Regulatory Disclosure section if missing."
         )
     if prior_redesigned:
         prompt_lines.append(
@@ -603,12 +610,114 @@ def generate_redesigned_document(
             parsed['sections'] = cleaned_secs
 
     parsed.setdefault('title', det_baseline.get('title') or 'Customer Communication')
-    src_lower = (structured_doc.get('raw_text') or customer_text or '').lower()
+    # Pure-logic Post-Processing Grounding & Currency Integrity Filter
+    src_raw_full = structured_doc.get('raw_text') or customer_text or ''
+    src_lower = src_raw_full.lower()
+    src_digits = re.sub(r'[,\s]+', '', src_lower)
+
+    _IDENTITY_LABEL_RE = re.compile(
+        r'\b(?:account\s*(?:no\.?|number|id|holder|name)|holder\s*name|customer\s*(?:name|id)|client\s*(?:name|id)|'
+        r'cif|ifsc|branch|loan\s*(?:no\.?|number|account)|reference\s*(?:no\.?|number)?|email|phone|mobile|address|pan|aadhaar)\b',
+        re.I,
+    )
+    _DUMMY_VALUES = {'john doe', 'jane doe', '1234567890', '0000000000', '9876543210', 'n/a', 'not provided', '[to be confirmed]'}
+
+    def _is_row_grounded(label: str, value: str) -> bool:
+        val_s = str(value or '').strip()
+        if not val_s:
+            return False
+        val_low = val_s.lower()
+        if val_low in _DUMMY_VALUES and val_low not in src_lower:
+            return False
+        if _IDENTITY_LABEL_RE.search(str(label or '')):
+            digits = re.findall(r'\d{4,}', val_s.replace(',', '').replace(' ', ''))
+            if digits:
+                return any(d in src_digits for d in digits)
+            words = [w for w in re.findall(r'[a-z]{3,}', val_low) if w not in {'ltd', 'inc', 'llc', 'the', 'and', 'for'}]
+            if words:
+                return any(w in src_lower for w in words)
+            return val_low in src_lower
+        return True
+
+    # 1. Prune any ungrounded identity/account rows from account_details and section tables
+    if isinstance(parsed.get('account_details'), list):
+        parsed['account_details'] = [
+            row for row in parsed['account_details']
+            if not isinstance(row, dict) or _is_row_grounded(row.get('label', ''), row.get('value', ''))
+        ]
+    for sec in (parsed.get('sections') or []):
+        if isinstance(sec, dict) and isinstance(sec.get('table'), list):
+            cleaned_tbl = []
+            for row in sec['table']:
+                if isinstance(row, list) and len(row) == 2 and not _is_row_grounded(str(row[0]), str(row[1])):
+                    continue
+                cleaned_tbl.append(row)
+            sec['table'] = cleaned_tbl
+
+    # 2. Pure-logic Currency-Swap Detection & FX Conversion Guard
+    # Detect numbers that ONLY appear in a foreign currency (USD/EUR/GBP) in source_text, never in INR
+    _FX_TO_INR = {'USD': (84.0, '$'), 'EUR': (91.0, '€'), 'GBP': (106.0, '£')}
+    inr_src_nums = {
+        m.replace(',', '').rstrip('0').rstrip('.')
+        for m in re.findall(r'(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d{1,2})?)', src_raw_full, re.I)
+    }
+    foreign_only: dict[str, tuple[str, float, str]] = {}
+    for cur_code, cur_pat in (
+        ('USD', r'(?:\$|USD\s*)(\d[\d,]*(?:\.\d{1,2})?)'),
+        ('EUR', r'(?:€|EUR\s*)(\d[\d,]*(?:\.\d{1,2})?)'),
+        ('GBP', r'(?:£|GBP\s*)(\d[\d,]*(?:\.\d{1,2})?)'),
+    ):
+        for raw_num in re.findall(cur_pat, src_raw_full, re.I):
+            norm = raw_num.replace(',', '').rstrip('0').rstrip('.')
+            if norm and norm not in inr_src_nums:
+                try:
+                    foreign_only[norm] = (cur_code, float(raw_num.replace(',', '')), raw_num)
+                except ValueError:
+                    pass
+
+    # Check if source specifies an explicit FX rate (e.g. "1 USD = 85 INR")
+    fx_rates = {k: v[0] for k, v in _FX_TO_INR.items()}
+    for cur_code in ('USD', 'EUR', 'GBP'):
+        m_fx = re.search(rf'1\s*{cur_code}\s*=\s*(?:rs\.?|inr|₹)?\s*(\d+(?:\.\d+)?)', src_raw_full, re.I)
+        if m_fx:
+            try:
+                fx_rates[cur_code] = float(m_fx.group(1))
+            except ValueError:
+                pass
+
+    def _fix_swapped_currency_str(s: str) -> str:
+        if not isinstance(s, str) or not foreign_only:
+            return s
+        def _repl(m: re.Match) -> str:
+            num_str = m.group(1)
+            norm = num_str.replace(',', '').rstrip('0').rstrip('.')
+            if norm not in foreign_only:
+                return m.group(0)
+            cur_code, fval, orig_num = foreign_only[norm]
+            sym = _FX_TO_INR[cur_code][1]
+            if is_correction_mode:
+                rate = fx_rates[cur_code]
+                inr_val = fval * rate
+                return f"Rs. {inr_val:,.2f} (converted from {sym}{orig_num} at indicative rate 1 {cur_code} = Rs. {rate:.2f})"
+            return f"{sym}{orig_num}"
+        return re.sub(r'(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d{1,2})?)', _repl, s, flags=re.I)
+
+    def _walk_fix_currency(obj: Any) -> Any:
+        if isinstance(obj, str):
+            return _fix_swapped_currency_str(obj)
+        if isinstance(obj, list):
+            return [_walk_fix_currency(x) for x in obj]
+        if isinstance(obj, dict):
+            return {k: _walk_fix_currency(v) for k, v in obj.items()}
+        return obj
+
+    if foreign_only:
+        parsed = _walk_fix_currency(parsed)
+
     inferred_dl_lbl = _infer_deadline_label(src_lower)
     cur_dl_lbl = str(parsed.get('deadline_label') or '').strip().upper()
     if not cur_dl_lbl or (cur_dl_lbl == 'PLEASE SUBMIT BY' and inferred_dl_lbl != 'PLEASE SUBMIT BY'):
         parsed['deadline_label'] = inferred_dl_lbl
-    src_digits = re.sub(r'[,\s]+', '', src_lower)
 
     # Zero-Hallucination Gate: verify no invented monetary amounts, dates, or invoice numbers
     out_blob = json.dumps({
@@ -619,16 +728,17 @@ def generate_redesigned_document(
         'sections': parsed.get('sections'),
     }, ensure_ascii=False)
     hallucinated = False
-    for amt in re.findall(r'(?:\$|€|£|rs\.?\s*|inr\s*)(\d[\d,]*(?:\.\d{1,2})?)', out_blob, flags=re.I):
-        if amt.replace(',', '') not in src_digits:
-            hallucinated = True
-            break
+    if not is_correction_mode:
+        for amt in re.findall(r'(?:\$|€|£|rs\.?\s*|inr\s*)(\d[\d,]*(?:\.\d{1,2})?)', out_blob, flags=re.I):
+            if amt.replace(',', '') not in src_digits:
+                hallucinated = True
+                break
     if not hallucinated:
         for inv in re.findall(r'(?:invoice|account|reference)\s*(?:no\.?|number|#)?\s*[:#]?\s*(\d{4,})', out_blob, flags=re.I):
             if inv not in src_digits:
                 hallucinated = True
                 break
-    if not hallucinated:
+    if not hallucinated and not is_correction_mode:
         for dt in re.findall(
             r'\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b',
             out_blob,
