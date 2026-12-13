@@ -1,3 +1,4 @@
+import { ACCEPT_ATTR, guardSingleFile, guardFileList } from './utils/filePolicy.js'
 import { useState, useEffect, useRef } from 'react'
 import ClariaSidebar from './components/ClariaSidebar.jsx'
 import ClariaResultCard from './components/ClariaResultCard.jsx'
@@ -778,10 +779,10 @@ export default function App() {
                 <input
                   ref={homeFileInputRef}
                   className="fileInput"
-                  type="file"
+                  type="file" accept={ACCEPT_ATTR}
                   onChange={(e) => {
                     const f = e.target.files?.[0]
-                    if (f) setAttachedFile(f)
+                    const _ok = guardSingleFile(f); if (_ok) setAttachedFile(_ok)
                     e.target.value = ''
                   }}
                 />
@@ -1152,10 +1153,10 @@ export default function App() {
                     <input
                       ref={chatFileInputRef}
                       className="fileInput"
-                      type="file"
+                      type="file" accept={ACCEPT_ATTR}
                       onChange={(e) => {
                         const f = e.target.files?.[0]
-                        if (f) setAttachedFile(f)
+                        const _ok = guardSingleFile(f); if (_ok) setAttachedFile(_ok)
                         e.target.value = ''
                       }}
                     />
