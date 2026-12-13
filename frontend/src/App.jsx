@@ -331,14 +331,14 @@ export default function App() {
       const files = extractFiles(e.dataTransfer)
       if (files.length > 0) {
         e.preventDefault()
-        setAttachedFile(files[0])
+        const _ok = guardSingleFile(files[0]); if (_ok) setAttachedFile(_ok)
       }
     }
     const onPaste = (e) => {
       const files = extractFiles(e.clipboardData)
       if (files.length > 0) {
         e.preventDefault()
-        setAttachedFile(files[0])
+        const _ok = guardSingleFile(files[0]); if (_ok) setAttachedFile(_ok)
       }
     }
     window.addEventListener('dragover', onDragOver)
