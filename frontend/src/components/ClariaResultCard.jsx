@@ -637,12 +637,15 @@ function GuardrailAlertCard({ data, guardrails }) {
   );
 }
 
-function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
+function _InnerClariaResultCard({ data, documentMetadata, onApplyTone, guardrails: propGuardrails }) {
   const [deliverableTab, setDeliverableTab] = useState('redesigned') // 'redesigned' | 'compare' | 'original' | 'validation'
+  const [showRiskFlags, setShowRiskFlags] = useState(false)
 
   const highlightedDoc = data?.highlighted_document || {}
   const [clickedAction, setClickedAction] = useState(null)
   const rawText = highlightedDoc.raw_text || ''
+  const guardrails = propGuardrails || data?.guardrails || data?.guardrail_details?.guardrails || {}
+  const riskFlags = Array.isArray(guardrails?.risk_flags) ? guardrails.risk_flags : []
 
   if (!data) return null
 
@@ -931,6 +934,51 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone }) {
             {renderMatchedFormatDownload()}
           </div>
         </div>
+
+        {/* GUARDRAILS & HUMAN REVIEW FLAGS */}
+        {riskFlags.length > 0 && (
+          <div style={{ padding: '10px 18px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: showRiskFlags ? '10px' : '4px' }}>
+              <span
+                role="button"
+                tabIndex={0}
+                title="Click to view Human Review Flag details"
+                onClick={() => setShowRiskFlags(v => !v)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowRiskFlags(v => !v) } }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '4px 12px',
+                  borderRadius: '999px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#fbbf24',
+                  border: '1px solid rgba(251, 191, 36, 0.5)',
+                  background: 'rgba(251, 191, 36, 0.1)',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                }}
+              >
+                <span style={{ width: '7px', height: '7px', borderRadius: '999px', background: '#fbbf24' }} />
+                <span>Review Needed ({riskFlags.length} {riskFlags.length === 1 ? 'Flag' : 'Flags'}) {showRiskFlags ? '▲' : '▼'}</span>
+              </span>
+            </div>
+            {showRiskFlags && (
+              <div style={{ margin: '0 0 10px', padding: '10px 14px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(251, 191, 36, 0.4)', fontSize: '12px', color: '#e2e8f0' }}>
+                <div style={{ fontWeight: 700, color: '#fbbf24', marginBottom: '6px' }}>Human Review Flags ({riskFlags.length})</div>
+                <ul style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '5px' }}>
+                  {riskFlags.map((rf, idx) => (
+                    <li key={idx}>
+                      <strong style={{ color: '#fde68a' }}>{rf.flag_code}</strong>{rf.severity ? ` [${rf.severity}]` : ''}: {rf.description}
+                      {rf.evidence ? <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Evidence: {rf.evidence}</div> : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* REDESIGN DELIVERABLE TABS (ZERO HIGHLIGHT LENSES) */}
         <div className="claria-watchout-filter-bar">
