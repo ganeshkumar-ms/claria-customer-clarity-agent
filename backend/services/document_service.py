@@ -375,12 +375,131 @@ def _extract_large_pdf_with_bedrock_images(file_bytes: bytes) -> str:
         return ''
 
 
+_PDF_ESCAPES = {b'n': b'\n', b'r': b'\r', b't': b'\t', b'b': b'\b', b'f': b'\f',
+                b'(': b'(', b')': b')', b'\\': b'\\'}
+
+
+def _pdf_literal_to_text(raw: bytes) -> str:
+    """Decodes a PDF literal string body (between balanced parentheses), honouring escape sequences."""
+    out = bytearray()
+    i, n = 0, len(raw)
+    while i < n:
+        c = raw[i:i + 1]
+        if c == b'\\' and i + 1 < n:
+            nxt = raw[i + 1:i + 2]
+            if nxt in _PDF_ESCAPES:
+                out += _PDF_ESCAPES[nxt]
+                i += 2
+                continue
+            m = re.match(rb'[0-7]{1,3}', raw[i + 1:i + 4])
+            if m:
+                out.append(int(m.group(0), 8) & 0xFF)
+                i += 1 + len(m.group(0))
+                continue
+            if nxt in (b'\r', b'\n'):  # line continuation
+                i += 2
+                if nxt == b'\r' and raw[i:i + 1] == b'\n':
+                    i += 1
+                continue
+            i += 1
+            continue
+        out += c
+        i += 1
+    if out.startswith(b'\xfe\xff'):
+        return out[2:].decode('utf-16-be', errors='ignore')
+    return out.decode('latin-1', errors='ignore')
+
+
+def _pdf_hex_to_text(raw: bytes) -> str:
+    hexstr = re.sub(rb'[^0-9A-Fa-f]', b'', raw)
+    if len(hexstr) % 2:
+        hexstr += b'0'
+    try:
+        data = bytes.fromhex(hexstr.decode('ascii'))
+    except ValueError:
+        return ''
+    if data.startswith(b'\xfe\xff'):
+        return data[2:].decode('utf-16-be', errors='ignore')
+    if len(data) >= 2 and data[0::2].count(0) > len(data) // 4:  # 2-byte encoded glyph strings
+        return data.decode('utf-16-be', errors='ignore')
+    return data.decode('latin-1', errors='ignore')
+
+
+def _iter_pdf_strings(segment: bytes):
+    """Yields decoded literal (...) and hex <...> strings from a PDF text-object segment, in order."""
+    i, n = 0, len(segment)
+    while i < n:
+        ch = segment[i]
+        if ch == 0x28:  # '('
+            depth, j = 1, i + 1
+            while j < n and depth:
+                cj = segment[j]
+                if cj == 0x5C:  # backslash escape
+                    j += 2
+                    continue
+                if cj == 0x28:
+                    depth += 1
+                elif cj == 0x29:
+                    depth -= 1
+                j += 1
+            yield _pdf_literal_to_text(segment[i + 1:j - 1])
+            i = j
+        elif ch == 0x3C and segment[i + 1:i + 2] != b'<':  # '<' hex string (not '<<' dict)
+            j = segment.find(b'>', i + 1)
+            if j == -1:
+                break
+            yield _pdf_hex_to_text(segment[i + 1:j])
+            i = j + 1
+        elif segment[i:i + 2] in (b'T*', b'Td', b'TD', b'Tm') and (i == 0 or segment[i - 1:i].isspace()):
+            yield '\n'  # text-positioning operator = new line / word boundary
+            i += 2
+        else:
+            i += 1
+
+
+def _extract_pdf_text_stdlib(file_bytes: bytes, max_streams: int = 4000) -> str:
+    """
+    Dependency-free fallback that reads text-showing operators (Tj / TJ / ' / ") straight from every PDF
+    content stream (raw or FlateDecode). Works on malformed / xref-less / hand-crafted PDFs that strict
+    parsers such as pdfplumber/pdfminer refuse to open, so their real text still reaches the guardrails.
+    """
+    if not file_bytes:
+        return ''
+    chunks = []
+    for idx, m in enumerate(re.finditer(rb'stream\r?\n(.*?)\r?\n?endstream', file_bytes, re.DOTALL)):
+        if idx >= max_streams:
+            break
+        body = m.group(1)
+        header = file_bytes[max(0, m.start() - 400):m.start()]
+        candidates = [body]
+        dict_start = header.rfind(b'<<')
+        if dict_start != -1 and b'FlateDecode' in header[dict_start:]:
+            try:
+                candidates.insert(0, zlib.decompressobj().decompress(body))
+            except Exception:
+                pass
+        for data in candidates:
+            if b'BT' not in data or b'ET' not in data:
+                continue
+            for bt in re.finditer(rb'\bBT\b(.*?)\bET\b', data, re.DOTALL):
+                parts = [s for s in _iter_pdf_strings(bt.group(1)) if s]
+                line = re.sub(r'[ \t]*\n[ \t\n]*', ' ', ''.join(parts)).strip()
+                if line:
+                    chunks.append(line)
+            break
+    text = '\n'.join(chunks)
+    text = ''.join(ch for ch in text if ch.isprintable() or ch in '\n\t')
+    return text.strip()
+
+
 def _extract_pdf_digital_text(file_bytes: bytes, total_pages_hint: int = 1) -> tuple:
     """
-    Extracts digital text across the ENTIRE PDF (start, middle, end pages) using pdfplumber or pure-Python pdfminer.
-    Returns (page_count, full_extracted_text).
+    Extracts digital text across the ENTIRE PDF (start, middle, end pages) using pdfplumber, pure-Python pdfminer,
+    and finally a dependency-free content-stream reader for malformed PDFs.
+    Returns (page_count, full_extracted_text). Short-but-real text is never discarded.
     """
     pages_count = total_pages_hint
+    best = ''
     try:
         import pdfplumber
         with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
@@ -402,6 +521,8 @@ def _extract_pdf_digital_text(file_bytes: bytes, total_pages_hint: int = 1) -> t
             joined = '\n\n'.join(page_texts)
             if len(joined.strip()) >= 150:
                 return pages_count, joined
+            if len(joined.strip()) > len(best):
+                best = joined.strip()
     except Exception:
         pass
 
@@ -420,98 +541,19 @@ def _extract_pdf_digital_text(file_bytes: bytes, total_pages_hint: int = 1) -> t
             extracted = pdfminer_extract_text(io.BytesIO(file_bytes), page_numbers=indices)
         if extracted and len(extracted.strip()) >= 150:
             return pages_count, extracted.strip()
+        if extracted and len(extracted.strip()) > len(best):
+            best = extracted.strip()
     except Exception:
         pass
 
     try:
-        import base64
-        page_texts = []
-        for s in re.findall(rb'stream[\r\n]+(.*?)endstream', file_bytes, re.S):
-            raw = s.strip()
-            txt = None
-            for dec in (
-                lambda b: zlib.decompress(b),
-                lambda b: zlib.decompress(base64.a85decode(b, adobe=b'~>' in b)),
-                lambda b: base64.a85decode(b, adobe=b'~>' in b),
-            ):
-                try:
-                    txt = dec(raw).decode('latin-1', errors='ignore')
-                    break
-                except Exception:
-                    pass
-            if not txt or ('BT' not in txt and 'Tj' not in txt and 'TJ' not in txt):
-                continue
-            items = []
-            for blk in re.findall(r'BT(.*?)ET', txt, re.S):
-                cx, cy = 0.0, 0.0
-                for tok in re.finditer(
-                    r'([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+Tm|'
-                    r'([\d.-]+)\s+([\d.-]+)\s+T[dD]|'
-                    r'\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|'
-                    r'\[(.*?)\]\s*TJ',
-                    blk, re.S
-                ):
-                    if tok.group(5) is not None:
-                        cx, cy = float(tok.group(5)), float(tok.group(6))
-                    elif tok.group(7) is not None:
-                        cx += float(tok.group(7))
-                        cy += float(tok.group(8))
-                    else:
-                        if tok.group(9) is not None:
-                            s_val = tok.group(9).replace(r'\(', '(').replace(r'\)', ')').replace(r'\\', '\\')
-                        else:
-                            arr_parts = re.findall(r'\(([^()\\]*(?:\\.[^()\\]*)*)\)', tok.group(10))
-                            s_val = ''.join(p.replace(r'\(', '(').replace(r'\)', ')').replace(r'\\', '\\') for p in arr_parts)
-                        s_val = re.sub(r'\\227', ' - ', s_val)
-                        s_val = re.sub(r'\\177', ' • ', s_val)
-                        s_val = re.sub(r'\\\d{3}', ' ', s_val)
-                        if s_val.strip():
-                            items.append((round(cy, 1), round(cx, 1), s_val.strip()))
-            if not items:
-                continue
-            items.sort(key=lambda t: (-t[0], t[1]))
-            rows_grouped = []
-            cur_y = items[0][0]
-            cur_row = [items[0]]
-            for it in items[1:]:
-                if abs(it[0] - cur_y) <= 1.5:
-                    cur_row.append(it)
-                else:
-                    rows_grouped.append(cur_row)
-                    cur_y = it[0]
-                    cur_row = [it]
-            rows_grouped.append(cur_row)
-
-            page_lines = []
-            col_flags = []
-            for row in rows_grouped:
-                row.sort(key=lambda t: t[1])
-                has_col_gap = len(row) >= 2 and any(
-                    (row[i + 1][1] - (row[i][1] + len(row[i][2]) * 4.5)) > 18.0
-                    for i in range(len(row) - 1)
-                )
-                col_flags.append((row, has_col_gap))
-            for idx, (row, is_col) in enumerate(col_flags):
-                prev_col = idx > 0 and col_flags[idx - 1][1]
-                next_col = idx + 1 < len(col_flags) and col_flags[idx + 1][1]
-                sep = ' | ' if (is_col and (prev_col or next_col)) else ' '
-                line_str = sep.join(t[2] for t in row).strip()
-                if re.match(r'^Page\s+\d+\s+of\s+\d+$', line_str, re.IGNORECASE):
-                    continue
-                if line_str:
-                    page_lines.append(line_str)
-            if page_lines:
-                page_texts.append('\n'.join(page_lines))
-        if page_texts:
-            total_p = max(pages_count, len(page_texts))
-            formatted = [f"[Page {i + 1} of {total_p}]\n{pt}" for i, pt in enumerate(page_texts)]
-            joined = '\n\n'.join(formatted)
-            if len(joined.strip()) >= 100:
-                return total_p, joined
+        raw_text = _extract_pdf_text_stdlib(file_bytes)
+        if len(raw_text) > len(best):
+            best = raw_text
     except Exception:
         pass
 
-    return pages_count, ''
+    return pages_count, best
 
 
 def _count_pdf_pages_stdlib(file_bytes: bytes) -> int:
@@ -924,6 +966,11 @@ def extract_text(file_bytes: bytes, filename: str, total_size_override: int | No
                     tx_text = _ocr_with_textract(file_bytes)
                     if tx_text.strip():
                         text = tx_text
+                # Never let an AI/OCR paraphrase replace the verbatim text layer: keep the exact embedded
+                # text first so security guardrails always inspect what the file really contains.
+                verbatim = digital_text.strip()
+                if verbatim and verbatim not in text:
+                    text = f"{verbatim}\n\n{text.strip()}".strip()
         elif kind == 'zip':
             file_list, text = _extract_zip_stdlib(file_bytes, filename)
             meta['files_count'] = len(file_list)
