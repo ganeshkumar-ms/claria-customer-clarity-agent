@@ -777,12 +777,15 @@ def generate_redesigned_document(
         if design_profile.get('primary_color'):
             parsed['brand_color'] = design_profile['primary_color']
     parsed['tone_applied'] = tone_info['tone_label']
-    parsed['user_instruction'] = (instruction or '').strip()
+    from . import guardrail_service as _gs
+    safe_inst, _ = _gs.redact_sensitive_identifiers((instruction or '').strip())
+    parsed['user_instruction'] = safe_inst
     parsed['audience_applied'] = tone_info['audience']
     parsed['design_mode'] = tone_info['design_mode']
     parsed['tone_safety_warning'] = tone_info.get('tone_safety_warning')
     parsed['model_used'] = model_used
     parsed['plain_text'] = _sections_to_plain_text(parsed)
+    parsed, _ = _gs.scan_and_redact_output(parsed)
     return parsed
 
 
