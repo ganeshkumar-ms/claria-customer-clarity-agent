@@ -772,13 +772,21 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone, guardrail
     )
   }
 
-  const sourceFilename =
+  const rawUploadedName =
     documentMetadata?.filename ||
+    data?.document_metadata?.filename ||
     highlightedDoc.source_filename ||
-    'Customer_Communication.pdf'
+    ''
 
-  const inputExt = (sourceFilename.split('.').pop() || 'pdf').toLowerCase()
-  const baseSourceName = sourceFilename.replace(/\.[^/.]+$/, '')
+  const sourceFilename = rawUploadedName || 'Customer_Communication.txt'
+  const rawInputExt = (rawUploadedName && rawUploadedName.includes('.'))
+    ? rawUploadedName.split('.').pop().toLowerCase()
+    : 'txt'
+  const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'])
+  const inputExt = rawInputExt
+  const targetExt = IMAGE_EXTS.has(rawInputExt) ? 'txt' : (rawInputExt === 'doc' ? 'docx' : rawInputExt)
+  const baseSourceName = (sourceFilename.replace(/\.[^/.]+$/, '') || 'Customer_Communication')
+    .replace(/_(?:Remediated|Redesigned|Fixed)$/i, '') || 'Customer_Communication'
 
   const originalViewUrl = absApiUrl(
     documentMetadata?.view_url ||
@@ -802,14 +810,14 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone, guardrail
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${baseSourceName}_Redesigned.${ext}`
+    a.download = `${baseSourceName}_Remediated.${ext}`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
   }
 
-  // Match redesigned output download format to input document format
+  // Match remediated output download format 1-to-1 to input document format
   const renderMatchedFormatDownload = () => {
     const dlIcon = (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -819,72 +827,75 @@ function _InnerClariaResultCard({ data, documentMetadata, onApplyTone, guardrail
       </svg>
     )
 
-    if ((inputExt === 'docx' || inputExt === 'doc') && data.downloads?.clean_docx?.download_url) {
+    const remDl = data.downloads?.remediated
+    const expectedName = `${baseSourceName}_Remediated.${targetExt}`
+    if (remDl?.download_url && (!remDl.ext || remDl.ext.replace(/^\./, '').toLowerCase() === targetExt)) {
       return (
         <a
           className="claria-tool-btn primary"
-          href={absApiUrl(data.downloads.clean_docx.download_url)}
-          download={data.downloads.clean_docx.filename || `${baseSourceName}_Redesigned.docx`}
+          href={absApiUrl(remDl.download_url)}
+          download={remDl.filename || expectedName}
           style={{ textDecoration: 'none' }}
         >
           {dlIcon}
-          <span>Download Redesigned DOCX</span>
+          <span>Download Remediated (.{targetExt})</span>
         </a>
       )
     }
 
-    if (inputExt === 'html' || inputExt === 'htm') {
+    if (targetExt === 'html' || targetExt === 'htm') {
       return (
         <button
           type="button"
           className="claria-tool-btn primary"
-          onClick={() => handleDownloadBlob(buildStandaloneRedesignedHtml(rd), 'text/html;charset=utf-8', 'html')}
+          onClick={() => handleDownloadBlob(buildStandaloneRedesignedHtml(rd), 'text/html;charset=utf-8', targetExt)}
         >
           {dlIcon}
-          <span>Download Redesigned HTML</span>
+          <span>Download Remediated (.{targetExt})</span>
         </button>
       )
     }
 
-    if (inputExt === 'txt') {
+    if (targetExt === 'rtf') {
+      const txt = buildStandaloneRedesignedTxt(rd)
+        .replace(/\\/g, '\\\\')
+        .replace(/\{/g, '\\{')
+        .replace(/\}/g, '\\}')
+        .split(/\r?\n/)
+        .map(ln => `\\pard\\sa160 ${ln}\\par`)
+        .join('\n')
+      const rtf = `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Calibri;}}\\f0\\fs22\n${txt}\n}`
       return (
         <button
           type="button"
           className="claria-tool-btn primary"
-          onClick={() => handleDownloadBlob(buildStandaloneRedesignedTxt(rd), 'text/plain;charset=utf-8', 'txt')}
+          onClick={() => handleDownloadBlob(rtf, 'application/rtf', 'rtf')}
         >
           {dlIcon}
-          <span>Download Redesigned TXT</span>
+          <span>Download Remediated (.rtf)</span>
         </button>
       )
     }
 
-    if (data.downloads?.clean_pdf?.download_url) {
-      return (
-        <a
-          className="claria-tool-btn primary"
-          href={absApiUrl(data.downloads.clean_pdf.download_url)}
-          download={data.downloads.clean_pdf.filename || `${baseSourceName}_Redesigned.pdf`}
-          style={{ textDecoration: 'none' }}
-        >
-          {dlIcon}
-          <span>Download Redesigned PDF</span>
-        </a>
-      )
+    const mimeMap = {
+      md: 'text/markdown;charset=utf-8',
+      csv: 'text/csv;charset=utf-8',
+      eml: 'message/rfc822;charset=utf-8',
+      msg: 'text/plain;charset=utf-8',
+      txt: 'text/plain;charset=utf-8',
     }
-
+    const dlExt = mimeMap[targetExt] ? targetExt : 'txt'
     return (
       <button
         type="button"
         className="claria-tool-btn primary"
-        onClick={() => handleDownloadBlob(buildStandaloneRedesignedHtml(rd), 'text/html;charset=utf-8', 'html')}
+        onClick={() => handleDownloadBlob(buildStandaloneRedesignedTxt(rd), mimeMap[dlExt], dlExt)}
       >
         {dlIcon}
-        <span>Download Redesigned Document</span>
+        <span>Download Remediated (.{dlExt})</span>
       </button>
     )
   }
-
   const renderOriginalDocumentView = () => {
     if (originalViewUrl && inputExt === 'pdf') {
       return (

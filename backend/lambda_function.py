@@ -329,6 +329,7 @@ def _run_enterprise_pipeline(
         fact_verification=fact_ver,
         comparison=comparison,
         version_label=f"Version {ver_hint} — {version_reason}",
+        source_filename=filename,
     )
 
     # Persist generated PDF/DOCX exports to S3 so /api/document/{filename} works across any Lambda instance
@@ -891,7 +892,7 @@ def lambda_handler(event, context):
                 parsed_stub['document_metadata'] = doc_meta
 
             hl_html = hl_doc.get('full_html') or ''
-            orig_disp = _display_name(stored_name) if stored_name else (doc_filename or 'Customer_Communication.pdf')
+            orig_disp = _display_name(stored_name) if stored_name else (doc_filename or 'Customer_Communication.txt')
             hl_name = f"highlighted_{stored_name or uuid.uuid4().hex[:8]}.html"
             try:
                 (TMP_UPLOADS / hl_name).write_text(hl_html, encoding='utf-8')

@@ -425,12 +425,7 @@ export default function ClariaEnterpriseWorkspace({ initialData, originalTextFal
         <div className="clariaEntPanel">
           <div className="clariaDlGrid">
             {[
-              ['clean_pdf', 'Clean Redesigned Document (PDF)'],
-              ['clean_docx', 'Clean Redesigned Document (DOCX)'],
-              ['highlighted_pdf', 'Highlighted Changes Document (PDF)'],
-              ['highlighted_docx', 'Highlighted Changes Document (DOCX)'],
-              ['report_pdf', 'Original vs Redesigned Comparison Report (PDF)'],
-              ['report_docx', 'Original vs Redesigned Comparison Report (DOCX)'],
+              ['remediated', 'Remediated Document (Matched Format)'],
             ].map(([k, label]) => {
               const info = downloads[k]
               const val = quality[k]

@@ -10,9 +10,11 @@ import html as html_lib
 import io
 import re
 import textwrap
+import uuid
 import zipfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 
 def _safe_latin(text: str) -> str:
@@ -697,6 +699,91 @@ def _report_blocks(
     return blocks
 
 
+def _blocks_to_plain_text(title: str, blocks: list[dict[str, Any]], as_markdown: bool = False) -> str:
+    lines: list[str] = []
+    if title:
+        lines.append(f"# {title}" if as_markdown else title)
+        lines.append('' if as_markdown else '=' * min(64, len(title)))
+        lines.append('')
+    for b in blocks:
+        kind = b.get('kind')
+        txt = str(b.get('text') or '').strip()
+        if kind in ('h1', 'h2') and txt:
+            lines.append(f"## {txt}" if as_markdown else txt)
+        elif kind == 'bullet' and txt:
+            lines.append(f"- {txt}" if as_markdown else f"  • {txt}")
+        elif kind == 'kv_table':
+            for row in (b.get('rows') or []):
+                if isinstance(row, (list, tuple)) and len(row) >= 2:
+                    lines.append(f"- **{row[0]}:** {row[1]}" if as_markdown else f"{row[0]}: {row[1]}")
+            lines.append('')
+        elif kind == 'table':
+            for row in (b.get('rows') or []):
+                if isinstance(row, (list, tuple)):
+                    lines.append(' | '.join(str(c) for c in row))
+            lines.append('')
+        elif txt:
+            lines.append(txt)
+            lines.append('')
+    return '\n'.join(lines).strip() + '\n'
+
+
+def _blocks_to_html(title: str, blocks: list[dict[str, Any]]) -> str:
+    esc_t = html_lib.escape(title or 'Remediated Communication')
+    parts = [
+        '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">',
+        f'<title>{esc_t}</title>',
+        '<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:780px;margin:32px auto;padding:0 20px;color:#0f172a;line-height:1.6}h1{font-size:22px;color:#0f2942;border-bottom:2px solid #cbd5e1;padding-bottom:8px}h2{font-size:16px;color:#0f2942;margin-top:20px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:13.5px}th{background:#f1f5f9;width:36%}</style>',
+        f'</head><body><h1>{esc_t}</h1>',
+    ]
+    for b in blocks:
+        kind = b.get('kind')
+        txt = html_lib.escape(str(b.get('text') or '').strip())
+        if kind in ('h1', 'h2') and txt:
+            parts.append(f'<h2>{txt}</h2>')
+        elif kind == 'bullet' and txt:
+            parts.append(f'<p style="margin:4px 0 4px 16px;">&bull; {txt}</p>')
+        elif kind == 'kv_table':
+            parts.append('<table><tbody>')
+            for row in (b.get('rows') or []):
+                if isinstance(row, (list, tuple)) and len(row) >= 2:
+                    parts.append(f'<tr><th>{html_lib.escape(str(row[0]))}</th><td>{html_lib.escape(str(row[1]))}</td></tr>')
+            parts.append('</tbody></table>')
+        elif kind == 'table':
+            parts.append('<table><tbody>')
+            for row in (b.get('rows') or []):
+                if isinstance(row, (list, tuple)):
+                    cells = ''.join(f'<td>{html_lib.escape(str(c))}</td>' for c in row)
+                    parts.append(f'<tr>{cells}</tr>')
+            parts.append('</tbody></table>')
+        elif txt:
+            parts.append(f'<p>{txt}</p>')
+    parts.append('</body></html>')
+    return '\n'.join(parts)
+
+
+def _blocks_to_rtf(title: str, blocks: list[dict[str, Any]]) -> str:
+    plain = _blocks_to_plain_text(title, blocks, as_markdown=False)
+    esc = plain.replace('\\', '\\\\').replace('{', '\\{').replace('}', '\\}')
+    paras = ['\\pard\\sa160 ' + ln + '\\par' for ln in esc.splitlines()]
+    return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Calibri;}}\\f0\\fs22\n' + '\n'.join(paras) + '\n}'
+
+
+def _resolve_claria_target(source_filename: str) -> tuple[str, str]:
+    raw = (source_filename or '').strip()
+    ext = Path(raw).suffix.lower() if raw else '.txt'
+    if not ext:
+        ext = '.txt'
+    if ext in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'):
+        ext = '.txt'
+    elif ext == '.doc':
+        ext = '.docx'
+    stem = Path(raw).stem if raw else 'Customer_Communication'
+    stem = re.sub(r'_(?:Remediated|Redesigned|Fixed)$', '', stem, flags=re.IGNORECASE).strip() or 'Customer_Communication'
+    stem = re.sub(r'[^\w.\- ()+\[\]]', '_', stem) or 'Customer_Communication'
+    return stem, ext
+
+
 def generate_all_outputs(
     out_dir: Path,
     file_prefix: str,
@@ -704,44 +791,57 @@ def generate_all_outputs(
     fact_verification: dict[str, Any],
     comparison: dict[str, Any],
     version_label: str = 'Version 1',
+    source_filename: str = '',
 ) -> dict[str, Any]:
-    """Generates and validates clean, highlighted, and comparison report files in PDF and DOCX."""
+    """Generates and validates a single matched-format Remediated file matching the user's input format."""
     out_dir.mkdir(parents=True, exist_ok=True)
     title = redesigned.get('title') or 'Customer Communication'
-
     clean_blocks = _redesigned_to_blocks(redesigned)
-    hl_blocks = _highlighted_blocks(redesigned, comparison)
-    rep_blocks = _report_blocks(title, version_label, redesigned, fact_verification, comparison)
-
-    specs = [
-        ('clean_pdf', f"{file_prefix}_clean.pdf", 'pdf', title, clean_blocks),
-        ('clean_docx', f"{file_prefix}_clean.docx", 'docx', title, clean_blocks),
-        ('highlighted_pdf', f"{file_prefix}_highlighted.pdf", 'pdf', f"{title} — Highlighted Changes", hl_blocks),
-        ('highlighted_docx', f"{file_prefix}_highlighted.docx", 'docx', f"{title} — Highlighted Changes", hl_blocks),
-        ('report_pdf', f"{file_prefix}_comparison_report.pdf", 'pdf', f"{title} — Comparison Report", rep_blocks),
-        ('report_docx', f"{file_prefix}_comparison_report.docx", 'docx', f"{title} — Comparison Report", rep_blocks),
-    ]
-
     source_design = redesigned.get('source_design') or {}
-    footer_left = redesigned.get('page_footer_left') or redesigned.get('sign_off_institution') or 'Customer Communication Redesign'
-    downloads = {}
-    validations = {}
-    for key, fname, kind, doc_title, blocks in specs:
-        fpath = out_dir / fname
-        raw = _build_pdf_bytes(doc_title, blocks, footer_left=footer_left, design=source_design) if kind == 'pdf' else _build_docx_bytes(doc_title, blocks, design=source_design)
-        fpath.write_bytes(raw)
-        val = validate_generated_file(fpath, kind)
-        validations[key] = val
-        if val.get('valid'):
-            downloads[key] = {
-                'filename': fname,
-                'stored_name': fname,
-                'format': kind.upper(),
-                'size_bytes': val.get('size_bytes', len(raw)),
-                'page_count': val.get('page_count'),
-                'download_url': f"/api/document/{fname}",
-                'view_url': f"/api/document/{fname}/view" if kind == 'pdf' else f"/api/document/{fname}",
-                'validated': True,
-            }
+    footer_left = redesigned.get('page_footer_left') or redesigned.get('sign_off_institution') or 'Customer Communication'
 
+    orig_stem, target_ext = _resolve_claria_target(source_filename)
+    display_filename = f"{orig_stem}_Remediated{target_ext}"
+    rem_id = uuid.uuid4().hex[:8]
+    stored_fname = f"{rem_id}_{display_filename}"
+    fpath = out_dir / stored_fname
+
+    if target_ext == '.pdf':
+        raw = _build_pdf_bytes(title, clean_blocks, footer_left=footer_left, design=source_design)
+        val = validate_generated_file(fpath, 'pdf') if (fpath.write_bytes(raw) or True) else {}
+    elif target_ext == '.docx':
+        raw = _build_docx_bytes(title, clean_blocks, design=source_design)
+        val = validate_generated_file(fpath, 'docx') if (fpath.write_bytes(raw) or True) else {}
+    elif target_ext in ('.html', '.htm'):
+        raw = _blocks_to_html(title, clean_blocks).encode('utf-8')
+        fpath.write_bytes(raw)
+        val = {'valid': len(raw) > 20, 'size_bytes': len(raw), 'page_count': 1}
+    elif target_ext == '.md':
+        raw = _blocks_to_plain_text(title, clean_blocks, as_markdown=True).encode('utf-8')
+        fpath.write_bytes(raw)
+        val = {'valid': len(raw) > 10, 'size_bytes': len(raw), 'page_count': 1}
+    elif target_ext == '.rtf':
+        raw = _blocks_to_rtf(title, clean_blocks).encode('utf-8')
+        fpath.write_bytes(raw)
+        val = {'valid': len(raw) > 10, 'size_bytes': len(raw), 'page_count': 1}
+    else:
+        raw = _blocks_to_plain_text(title, clean_blocks, as_markdown=False).encode('utf-8')
+        fpath.write_bytes(raw)
+        val = {'valid': len(raw) > 10, 'size_bytes': len(raw), 'page_count': 1}
+
+    q_stored = quote(stored_fname)
+    ext_key = target_ext.lstrip('.')
+    entry = {
+        'filename': display_filename,
+        'stored_name': stored_fname,
+        'format': ext_key.upper(),
+        'ext': target_ext,
+        'size_bytes': val.get('size_bytes', len(raw)),
+        'page_count': val.get('page_count'),
+        'download_url': f"/api/document/{q_stored}",
+        'view_url': f"/api/document/{q_stored}/view",
+        'validated': bool(val.get('valid', True)),
+    }
+    downloads = {'remediated': entry}
+    validations = {'remediated': val}
     return {'downloads': downloads, 'quality_validation': validations}
