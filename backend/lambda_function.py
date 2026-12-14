@@ -657,7 +657,7 @@ def lambda_handler(event, context):
                         elif el.get('text'):
                             parts.append(el['text'])
                     raw_doc_text = '\n'.join(parts)
-                doc_filename = rec.get('filename') or active_document_filename or 'Customer_Communication.pdf'
+                doc_filename = rec.get('filename') or active_document_filename or 'Customer_Communication.txt'
                 active_document_id = rec.get('document_id') or active_document_id
                 latest_ver = (rec.get('versions') or [])[-1] if rec.get('versions') else {}
                 prior_redesigned = latest_ver.get('redesigned_document')
@@ -670,7 +670,7 @@ def lambda_handler(event, context):
                 }
             elif active_document_text and active_document_text.strip():
                 raw_doc_text = active_document_text.strip()
-                doc_filename = active_document_filename or 'Customer_Communication.pdf'
+                doc_filename = active_document_filename or 'Customer_Communication.txt'
                 doc_meta = {'filename': doc_filename}
                 if active_document_stored_name:
                     stored_name = active_document_stored_name
