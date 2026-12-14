@@ -939,7 +939,7 @@ def lambda_handler(event, context):
 
         if result.get('highlighted_document'):
             hl_html = result['highlighted_document'].get('full_html') or ''
-            orig_disp = _display_name(stored_name) if stored_name else (doc_filename or 'Customer_Communication.pdf')
+            orig_disp = _display_name(stored_name) if stored_name else (doc_filename or 'Customer_Communication.txt')
             hl_name = f"highlighted_{stored_name or uuid.uuid4().hex[:8]}.html"
             try:
                 (TMP_UPLOADS / hl_name).write_text(hl_html, encoding='utf-8')
