@@ -14,8 +14,8 @@ from botocore.config import Config
 
 from . import document_intelligence_service as intel_svc
 
-PRIMARY_MODEL_ID = 'us.amazon.nova-lite-v1:0'
-FALLBACK_MODEL_ID = 'us.amazon.nova-pro-v1:0'
+PRIMARY_MODEL_ID = 'us.amazon.nova-pro-v1:0'
+FALLBACK_MODEL_ID = 'us.amazon.nova-lite-v1:0'
 
 REDESIGN_SYSTEM_PROMPT = """You are CLARIA, an Enterprise Customer Communication Redesign Engine.
 Your job is to rewrite the uploaded document in the USER'S REQUESTED TONE while keeping the EXACT SAME core content, structure, section headings, order, length, facts, numbers, dates, and tables as the input document.

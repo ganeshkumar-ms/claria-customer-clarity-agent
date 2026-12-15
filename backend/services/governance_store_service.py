@@ -141,7 +141,7 @@ def create_or_add_version(
             'created_at': _now_iso(),
             'instruction': instruction,
             'model_governance': {
-                'model_id': redesigned.get('model_used', 'us.amazon.nova-lite-v1:0'),
+                'model_id': redesigned.get('model_used', 'us.amazon.nova-pro-v1:0'),
                 'prompt_version': 'claria-enterprise-v2.0',
                 'processed_at': _now_iso(),
                 'document_id': doc_id,
